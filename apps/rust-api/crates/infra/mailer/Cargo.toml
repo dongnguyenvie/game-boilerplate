@@ -1,0 +1,23 @@
+[package]
+name = "rb_infra_mailer"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["smtp"]
+# SMTP driver (lettre); the log driver and the template renderer are always built.
+smtp = ["dep:lettre"]
+
+[dependencies]
+lettre = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

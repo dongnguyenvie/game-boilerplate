@@ -1,0 +1,27 @@
+[package]
+name = "rb_infra_events"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Drivers behind features. The memory driver has no extra dependency and is always
+# built; postgres is on by default so `cargo check --workspace` (the gates) compiles it.
+[features]
+default = ["postgres"]
+postgres = ["dep:sqlx"]
+
+[dependencies]
+rb_infra_queue = { path = "../queue", default-features = false }
+rb_kernel_core = { path = "../../kernel/core" }
+rb_kernel_db = { path = "../../kernel/db" }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sqlx = { workspace = true, optional = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[lints]
+workspace = true

@@ -1,0 +1,33 @@
+[package]
+name = "rb_infra_queue"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Drivers behind features. The memory driver has no extra dependency and is always
+# built; postgres and redis are on by default so `cargo check --workspace` (the gates) compiles
+# every driver.
+[features]
+default = ["postgres", "redis"]
+postgres = ["dep:apalis", "dep:apalis-sql"]
+redis = ["dep:apalis", "dep:apalis-redis", "dep:redis"]
+
+[dependencies]
+apalis = { workspace = true, optional = true, features = ["limit"] }
+apalis-sql = { workspace = true, optional = true }
+apalis-redis = { workspace = true, optional = true }
+apalis-cron = { workspace = true }
+redis = { workspace = true, optional = true }
+chrono = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true }
+tracing = { workspace = true }
+uuid = { workspace = true }
+
+[dev-dependencies]
+sqlx = { workspace = true }
+
+[lints]
+workspace = true

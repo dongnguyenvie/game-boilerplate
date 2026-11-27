@@ -1,0 +1,28 @@
+[package]
+name = "rb_infra_security"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+aes-gcm.workspace = true
+argon2.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+rb_kernel_core = { path = "../../kernel/core" }
+chrono.workspace = true
+hmac.workspace = true
+jsonwebtoken.workspace = true
+rand.workspace = true
+rsa.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

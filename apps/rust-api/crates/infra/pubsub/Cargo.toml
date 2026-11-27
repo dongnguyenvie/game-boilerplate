@@ -1,0 +1,28 @@
+[package]
+name = "rb_infra_pubsub"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["memory"]
+memory = []
+redis = ["dep:redis", "dep:deadpool-redis", "dep:futures-util", "dep:tracing"]
+# Shared driver suite (`contract`), run by both drivers.
+contract = []
+
+[dependencies]
+async-trait.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+redis = { workspace = true, optional = true }
+deadpool-redis = { workspace = true, optional = true }
+futures-util = { workspace = true, optional = true }
+tracing = { workspace = true, optional = true }
+
+[dev-dependencies]
+# The shared suite and both drivers are always compiled for this crate's own tests.
+rb_infra_pubsub = { path = ".", features = ["memory", "redis", "contract"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,5 @@
+Xin chào,
+
+Bản xuất dữ liệu của bạn đã sẵn sàng. Tải xuống trước {{esc .expiresAt}}:
+
+{{.downloadUrl}}

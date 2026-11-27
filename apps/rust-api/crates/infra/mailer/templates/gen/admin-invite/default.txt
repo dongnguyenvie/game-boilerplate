@@ -1,0 +1,7 @@
+Hello,
+
+An admin account (role: {{esc .role}}) was created for you.
+
+Temporary password: {{esc .temporaryPassword}}
+
+Sign in at {{.signInUrl}} and change your password.

@@ -1,0 +1,23 @@
+[package]
+name = "rb_infra_storage"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["s3"]
+# The S3-compatible driver (AWS S3, MinIO, R2) on aws-sdk-s3.
+s3 = ["dep:aws-sdk-s3"]
+
+[dependencies]
+async-trait.workspace = true
+chrono.workspace = true
+aws-sdk-s3 = { workspace = true, optional = true }
+thiserror.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio.workspace = true

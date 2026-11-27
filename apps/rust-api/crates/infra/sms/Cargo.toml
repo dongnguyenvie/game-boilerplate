@@ -1,0 +1,26 @@
+[package]
+name = "rb_infra_sms"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["stub", "email-sandbox", "twilio"]
+# Log driver, dev only (production refuses it).
+stub = []
+# Demo sandbox: each SMS is mailed to a catch-all inbox through `rb_infra_mailer`.
+email-sandbox = ["dep:rb_infra_mailer"]
+twilio = ["dep:reqwest"]
+
+[dependencies]
+rb_infra_mailer = { path = "../mailer", default-features = false, optional = true }
+reqwest = { workspace = true, optional = true }
+thiserror.workspace = true
+tracing.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tokio.workspace = true
+base64.workspace = true

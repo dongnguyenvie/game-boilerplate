@@ -1,0 +1,22 @@
+{
+  "admin-invite": {
+    "dir": "admin-invite",
+    "dims": [],
+    "keys": ["role", "temporaryPassword", "signInUrl"]
+  },
+  "data-export-ready": {
+    "dir": "data-export-ready",
+    "dims": ["locale"],
+    "keys": ["locale", "downloadUrl", "expiresAt"]
+  },
+  "email-changed-notice": {
+    "dir": "email-changed-notice",
+    "dims": ["locale"],
+    "keys": ["locale"]
+  },
+  "otp-code": {
+    "dir": "otp-code",
+    "dims": ["locale"],
+    "keys": ["code", "expiresInMinutes", "locale"]
+  }
+}

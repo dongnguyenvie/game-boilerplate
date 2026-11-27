@@ -1,0 +1,5 @@
+Hello,
+
+Your data export is ready. Download it before {{esc .expiresAt}}:
+
+{{.downloadUrl}}

@@ -1,0 +1,27 @@
+[package]
+name = "rb_infra_ratelimit"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["memory"]
+# Memory and redis limiters are one fixed window on a cache driver; the features select the
+# cache driver the crate's own constructors and tests use.
+memory = ["rb_infra_cache/memory"]
+redis = ["rb_infra_cache/redis"]
+# Shared suite (`contract`), run by both drivers.
+contract = ["dep:tokio"]
+
+[dependencies]
+async-trait.workspace = true
+rb_infra_cache = { path = "../cache", default-features = false }
+tokio = { workspace = true, optional = true }
+
+[dev-dependencies]
+tokio.workspace = true
+rb_infra_ratelimit = { path = ".", features = ["contract"] }
+rb_infra_cache = { path = "../cache", features = ["memory", "redis"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,3 @@
+Mã đăng nhập của bạn là {{esc .code}}.
+
+Mã hết hạn sau {{esc .expiresInMinutes}} phút. Nếu bạn không yêu cầu, hãy bỏ qua mail này.

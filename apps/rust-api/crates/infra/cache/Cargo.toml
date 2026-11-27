@@ -1,0 +1,27 @@
+[package]
+name = "rb_infra_cache"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[features]
+default = ["memory"]
+memory = ["dep:moka"]
+redis = ["dep:redis", "dep:deadpool-redis"]
+# Shared driver suite (`contract`), run by both drivers.
+contract = []
+
+[dependencies]
+async-trait.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+moka = { workspace = true, optional = true }
+redis = { workspace = true, optional = true, features = ["script"] }
+deadpool-redis = { workspace = true, optional = true, features = ["script"] }
+
+[dev-dependencies]
+# The shared suite and both drivers are always compiled for this crate's own tests.
+rb_infra_cache = { path = ".", features = ["memory", "redis", "contract"] }
+
+[lints]
+workspace = true
