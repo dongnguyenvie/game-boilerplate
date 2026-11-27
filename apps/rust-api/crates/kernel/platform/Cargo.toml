@@ -1,0 +1,33 @@
+[package]
+name = "rb_kernel_platform"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# Deps holds one `Arc<dyn Trait>` per component, so this kernel crate names the component traits
+# (never a driver: every infra crate is taken without its driver features; `rb_app` turns them on).
+[dependencies]
+rb_kernel_config = { path = "../config" }
+rb_kernel_core = { path = "../core" }
+rb_kernel_db = { path = "../db" }
+rb_kernel_http = { path = "../http" }
+rb_infra_audit = { path = "../../infra/audit" }
+rb_infra_cache = { path = "../../infra/cache", default-features = false }
+rb_infra_events = { path = "../../infra/events", default-features = false }
+rb_infra_mailer = { path = "../../infra/mailer", default-features = false }
+rb_infra_observability = { path = "../../infra/observability" }
+rb_infra_pubsub = { path = "../../infra/pubsub", default-features = false }
+rb_infra_queue = { path = "../../infra/queue", default-features = false }
+rb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
+rb_infra_security = { path = "../../infra/security" }
+rb_infra_sms = { path = "../../infra/sms", default-features = false }
+rb_infra_storage = { path = "../../infra/storage", default-features = false }
+utoipa.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tokio.workspace = true
+utoipa-axum.workspace = true

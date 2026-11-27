@@ -1,0 +1,18 @@
+[package]
+name = "rb_kernel_testkit"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_kernel_core = { path = "../core" }
+rb_kernel_db = { path = "../db" }
+rb_infra_mailer = { path = "../../infra/mailer", default-features = false }
+rb_infra_storage = { path = "../../infra/storage", default-features = false }
+async-trait.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
