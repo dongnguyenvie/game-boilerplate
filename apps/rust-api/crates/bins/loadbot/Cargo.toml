@@ -1,0 +1,20 @@
+[package]
+name = "rb_bin_loadbot"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_sim_netcode = { path = "../../sim/netcode" }
+rb_game_ticket = { path = "../../game/ticket", features = ["sign"] }
+serde = { workspace = true }
+tokio = { workspace = true, features = ["io-util"] }
+tokio-tungstenite = { workspace = true }
+futures-util = { workspace = true, features = ["sink"] }
+bytes = { workspace = true }
+hdrhistogram = { workspace = true }
+lexopt = { workspace = true }
+base64 = { workspace = true }
