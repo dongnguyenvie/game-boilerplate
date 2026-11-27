@@ -1,0 +1,34 @@
+[package]
+name = "rb_mod_matchmaking"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_kernel_core = { path = "../../kernel/core" }
+rb_kernel_db = { path = "../../kernel/db" }
+rb_kernel_http = { path = "../../kernel/http" }
+rb_kernel_platform = { path = "../../kernel/platform" }
+rb_infra_cache = { path = "../../infra/cache", default-features = false }
+rb_infra_queue = { path = "../../infra/queue", default-features = false }
+rb_game_ticket = { path = "../../game/ticket", features = ["sign"] }
+async-trait.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+utoipa.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+rb_kernel_testkit = { path = "../../kernel/testkit" }
+rb_infra_cache = { path = "../../infra/cache", features = ["memory"] }
+futures-util.workspace = true
