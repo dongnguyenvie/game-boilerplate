@@ -1,0 +1,21 @@
+[package]
+name = "rb_bin_cli"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_app = { path = "../../app" }
+rb_kernel_config = { path = "../../kernel/config" }
+rb_kernel_http = { path = "../../kernel/http" }
+rb_kernel_core = { path = "../../kernel/core" }
+rb_kernel_db = { path = "../../kernel/db" }
+rb_infra_security = { path = "../../infra/security" }
+anyhow.workspace = true
+chrono.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+tokio.workspace = true

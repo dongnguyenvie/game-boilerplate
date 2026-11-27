@@ -1,0 +1,54 @@
+[package]
+name = "rb_app"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# The wiring turns on every driver feature: the env picks one at boot.
+[dependencies]
+rb_kernel_config = { path = "../kernel/config" }
+rb_kernel_core = { path = "../kernel/core" }
+rb_kernel_db = { path = "../kernel/db" }
+rb_kernel_http = { path = "../kernel/http" }
+rb_kernel_platform = { path = "../kernel/platform" }
+rb_infra_audit = { path = "../infra/audit" }
+rb_infra_cache = { path = "../infra/cache", features = ["memory", "redis"] }
+rb_infra_events = { path = "../infra/events", features = ["postgres"] }
+rb_infra_mailer = { path = "../infra/mailer", features = ["smtp"] }
+rb_infra_observability = { path = "../infra/observability" }
+rb_infra_pubsub = { path = "../infra/pubsub", features = ["memory", "redis"] }
+rb_infra_queue = { path = "../infra/queue", features = ["postgres", "redis"] }
+rb_infra_ratelimit = { path = "../infra/ratelimit", default-features = false }
+rb_infra_security = { path = "../infra/security" }
+rb_infra_sms = { path = "../infra/sms", features = ["stub", "email-sandbox", "twilio"] }
+rb_infra_storage = { path = "../infra/storage", features = ["s3"] }
+rb_mod_appconfig = { path = "../modules/appconfig" }
+rb_mod_users = { path = "../modules/users" }
+rb_mod_matchmaking = { path = "../modules/matchmaking" }
+rb_mod_auth = { path = "../modules/auth" }
+rb_mod_admin = { path = "../modules/admin" }
+async-trait.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+utoipa.workspace = true
+sqlx.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+tower.workspace = true
+rb_kernel_testkit = { path = "../kernel/testkit" }
+rb_infra_security = { path = "../infra/security" }
+sqlx.workspace = true
+chrono.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+tracing-subscriber.workspace = true
+serde_json.workspace = true
+futures-util.workspace = true
+jsonwebtoken.workspace = true
+base64.workspace = true

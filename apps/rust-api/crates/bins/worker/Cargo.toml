@@ -1,0 +1,15 @@
+[package]
+name = "rb_bin_worker"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_app = { path = "../../app" }
+rb_kernel_config = { path = "../../kernel/config" }
+anyhow.workspace = true
+tokio.workspace = true
+tracing.workspace = true
