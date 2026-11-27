@@ -1,0 +1,23 @@
+[package]
+name = "rb_game_host"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_sim_netcode = { path = "../../sim/netcode" }
+rb_game_room = { path = "../room" }
+rb_game_shard = { path = "../shard" }
+rb_game_net = { path = "../net" }
+rb_game_ticket = { path = "../ticket" }
+tokio = { workspace = true }
+async-trait = { workspace = true }
+bytes = { workspace = true }
+rtrb = { workspace = true }
+crossbeam-channel = { workspace = true }
+hdrhistogram = { workspace = true }
+tracing = { workspace = true }
+thiserror = { workspace = true }

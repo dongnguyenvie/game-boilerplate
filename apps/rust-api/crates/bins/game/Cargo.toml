@@ -1,0 +1,26 @@
+[package]
+name = "rb_bin_game"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+default = ["jemalloc"]
+jemalloc = ["dep:tikv-jemallocator"]
+
+[dependencies]
+rb_game_app = { path = "../../game/app" }
+rb_game_host = { path = "../../game/host" }
+tokio = { workspace = true }
+tracing = { workspace = true }
+core_affinity = { workspace = true }
+thread-priority = { workspace = true }
+
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+tikv-jemallocator = { workspace = true, optional = true }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nix = { workspace = true }
