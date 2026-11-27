@@ -1,0 +1,42 @@
+[package]
+name = "rb_mod_users"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_kernel_core = { path = "../../kernel/core" }
+rb_kernel_db = { path = "../../kernel/db" }
+rb_kernel_http = { path = "../../kernel/http" }
+rb_kernel_platform = { path = "../../kernel/platform" }
+rb_infra_events = { path = "../../infra/events", default-features = false }
+rb_infra_queue = { path = "../../infra/queue", default-features = false }
+axum.workspace = true
+serde.workspace = true
+async-trait.workspace = true
+rb_infra_observability = { path = "../../infra/observability" }
+chrono.workspace = true
+regex.workspace = true
+unicode-normalization.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+rb_mod_users_port = { path = "../users_port" }
+sqlx.workspace = true
+rb_mod_auth_port = { path = "../auth_port" }
+rb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
+rb_infra_security = { path = "../../infra/security" }
+rb_infra_storage = { path = "../../infra/storage", default-features = false }
+tracing.workspace = true
+rb_infra_cache = { path = "../../infra/cache", default-features = false }
+rb_infra_mailer = { path = "../../infra/mailer", default-features = false }
+zip.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+rb_kernel_testkit = { path = "../../kernel/testkit" }
+tokio = { workspace = true, features = ["test-util"] }
+rb_infra_cache = { path = "../../infra/cache", features = ["memory"] }
+rb_infra_events = { path = "../../infra/events", features = ["postgres"] }

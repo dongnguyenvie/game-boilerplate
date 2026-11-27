@@ -1,0 +1,14 @@
+[package]
+name = "rb_mod_users_port"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of users: topics and payloads (DTOs) only, no storage, no HTTP.
+[dependencies]
+rb_kernel_core = { path = "../../kernel/core" }
+chrono.workspace = true
+serde.workspace = true
