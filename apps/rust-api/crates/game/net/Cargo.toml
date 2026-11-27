@@ -1,0 +1,19 @@
+[package]
+name = "rb_game_net"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_sim_netcode = { path = "../../sim/netcode" }
+tokio = { workspace = true }
+tokio-tungstenite = { workspace = true }
+futures-util = { workspace = true, features = ["sink"] }
+bytes = { workspace = true }
+rtrb = { workspace = true }
+tracing = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }

@@ -1,0 +1,26 @@
+[package]
+name = "rb_game_room"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_sim_contract = { path = "../../sim/contract" }
+rb_sim_world = { path = "../../sim/world" }
+rb_sim_netcode = { path = "../../sim/netcode" }
+bytes = { workspace = true }
+rtrb = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+allocation-counter = { workspace = true }
+criterion = { workspace = true }
+rb_sim_contract = { path = "../../sim/contract" }
+
+[[bench]]
+name = "room"
+harness = false

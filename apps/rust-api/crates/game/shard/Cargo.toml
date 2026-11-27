@@ -1,0 +1,21 @@
+[package]
+name = "rb_game_shard"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_sim_netcode = { path = "../../sim/netcode" }
+rb_game_room = { path = "../room" }
+crossbeam-channel = { workspace = true }
+hdrhistogram = { workspace = true }
+
+[dev-dependencies]
+allocation-counter = { workspace = true }
+bytes = { workspace = true }
+rtrb = { workspace = true }
+rb_sim_world = { path = "../../sim/world" }
+rb_sim_contract = { path = "../../sim/contract" }

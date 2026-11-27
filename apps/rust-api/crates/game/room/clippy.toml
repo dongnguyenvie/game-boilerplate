@@ -1,0 +1,11 @@
+# Clippy reads the NEAREST clippy.toml and does not merge it with the root one (rust-clippy #7353),
+# so the root settings are repeated here. A Room gets its time from the shard (spec §8).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+
+disallowed-methods = [
+  { path = "std::time::Instant::now", reason = "a Room gets time from its shard; no wall clock" },
+  { path = "std::thread::spawn", reason = "a Room runs on its shard thread" },
+  { path = "std::thread::sleep", reason = "a Room never blocks its shard thread" },
+]

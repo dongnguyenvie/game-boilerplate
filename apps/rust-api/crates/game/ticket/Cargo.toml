@@ -1,0 +1,26 @@
+[package]
+name = "rb_game_ticket"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# Minting (the API and loadbot); a game node only verifies.
+sign = []
+
+[dependencies]
+ed25519-dalek = { workspace = true }
+postcard = { workspace = true }
+serde = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+base64 = { workspace = true }
+rand = { workspace = true }
+
+[[example]]
+name = "keygen"
+required-features = ["sign"]
