@@ -1,0 +1,31 @@
+[package]
+name = "rb_mod_appconfig"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_kernel_core = { path = "../../kernel/core" }
+rb_kernel_db = { path = "../../kernel/db" }
+rb_kernel_http = { path = "../../kernel/http" }
+rb_kernel_platform = { path = "../../kernel/platform" }
+rb_infra_cache = { path = "../../infra/cache", default-features = false }
+rb_mod_admin_port = { path = "../admin_port" }
+rb_mod_appconfig_port = { path = "../appconfig_port" }
+async-trait.workspace = true
+chrono.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+utoipa.workspace = true
+uuid.workspace = true
+axum.workspace = true
+
+[dev-dependencies]
+rb_infra_cache = { path = "../../infra/cache", features = ["memory"] }
+tokio.workspace = true
+tower.workspace = true
