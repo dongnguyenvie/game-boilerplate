@@ -1,0 +1,12 @@
+packages:
+  - 'apps/*'
+  - 'packages/*'
+
+# pnpm 10 runs no dependency build scripts unless listed here.
+onlyBuiltDependencies:
+  - esbuild
+
+# three allocates in its render path every frame; the patch removes it (docs/decisions.md). Redo it
+# when the three pin moves.
+patchedDependencies:
+  three@0.187.0: patches/three@0.187.0.patch

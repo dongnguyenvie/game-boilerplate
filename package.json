@@ -1,0 +1,37 @@
+{
+  "name": "game-boilerplate",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Web game boilerplate: deterministic Rust sim shared by the game server and wasm, a meta REST API, a Vite web client",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "format": "prettier --write . && cargo fmt --all --manifest-path apps/rust-api/Cargo.toml",
+    "lint:names": "ls-lint",
+    "check:strip": "node scripts/check-strip.mjs",
+    "gen": "node scripts/gen/gen.mjs",
+    "generate": "pnpm generate:contract && pnpm --filter rust-api build:wasm",
+    "generate:contract": "cargo run -q --manifest-path apps/rust-api/Cargo.toml -p rb_bin_contract_gen -- --out-ts packages/contract/src/gen --fingerprint apps/rust-api/crates/sim/contract/contract.fingerprint",
+    "gates:game": "node scripts/check.mjs --scope rust && pnpm generate:contract --check && cargo build --manifest-path apps/rust-api/Cargo.toml --workspace && cargo check --manifest-path apps/rust-api/Cargo.toml --target wasm32-unknown-unknown -p rb_sim_math -p rb_sim_rng -p rb_sim_contract -p rb_sim_world -p rb_sim_netcode -p rb_bin_wasm && pnpm test:game && pnpm --filter rust-api build:wasm && node scripts/check-wasm-hash.mjs && node scripts/bench-gate.mjs",
+    "test:game": "cargo test --manifest-path apps/rust-api/Cargo.toml -p rb_sim_math -p rb_sim_rng -p rb_sim_contract -p rb_sim_contract_derive -p rb_sim_world -p rb_sim_netcode -p rb_game_ticket -p rb_game_room -p rb_game_shard -p rb_game_net -p rb_game_host -p rb_game_app -p rb_bin_wasm -p rb_bin_contract_gen -p rb_bin_loadbot --features rb_game_ticket/sign",
+    "gates:web": "node scripts/check.mjs --scope web && pnpm --filter rust-api build:wasm && pnpm --filter @repo/sim-wasm check-parity && pnpm --filter web build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@ls-lint/ls-lint": "^2.3.1",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
+    "prettier": "^3.6.2",
+    "turbo": "^2.6.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.47.0",
+    "binaryen": "132.0.0"
+  },
+  "packageManager": "pnpm@10.34.8",
+  "engines": {
+    "node": ">=24"
+  }
+}

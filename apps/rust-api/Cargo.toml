@@ -1,0 +1,123 @@
+[workspace]
+resolver = "3"
+members = ["crates/bins/*", "crates/kernel/*", "crates/infra/*", "crates/modules/*", "crates/app", "crates/sim/*", "crates/game/*"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+unwrap_used = "warn"
+expect_used = "warn"
+
+# Every library of the workspace, pinned once and exact. Crates take them with
+# `dep.workspace = true`. Crate naming: `rb_<folder group>_<name>` (bins `rb_bin_*`, kernel
+# `rb_kernel_*`, infra `rb_infra_*`, modules `rb_mod_*`, wiring `rb_app`).
+[workspace.dependencies]
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "signal", "sync", "time", "net"] }
+axum = { version = "=0.8.9", default-features = false, features = ["json", "query", "tokio", "http1", "http2", "matched-path", "original-uri"] }
+tower = { version = "=0.5.3", default-features = false, features = ["util", "timeout", "limit"] }
+tower-http = { version = "=0.7.1", default-features = false, features = ["trace", "cors", "compression-gzip", "request-id", "timeout", "catch-panic", "sensitive-headers", "limit"] }
+hyper = { version = "=1.12.0", default-features = false, features = ["http1", "http2", "server"] }
+hyper-util = { version = "=0.1.21", default-features = false, features = ["tokio", "server-auto", "server-graceful", "service", "http1", "http2"] }
+utoipa = { version = "=6.0.0", features = ["uuid", "chrono", "yaml"] }
+utoipa-axum = "=0.3.0"
+sqlx = { version = "=0.8.6", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "json", "macros", "migrate"] }
+async-trait = "=0.1.92"
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
+thiserror = "=2.0.21"
+anyhow = "=1.0.104"
+figment = { version = "=0.10.19", features = ["env"] }
+dotenvy = "=0.15.7"
+validator = { version = "=0.21.0", features = ["derive"] }
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.154"
+zip = { version = "=7.2.0", default-features = false, features = ["deflate"] }
+uuid = { version = "=1.29.1", features = ["v7", "serde"] }
+chrono = { version = "=0.4.45", default-features = false, features = ["std", "clock", "serde"] }
+base64 = "=0.22.1"
+regex = "=1.13.1"
+phonenumber = { version = "=0.3.10", default-features = false }
+unicode-normalization = "=0.1.26"
+apalis = { version = "=0.7.4", default-features = false }
+apalis-sql = { version = "=0.7.4", default-features = false, features = ["postgres", "tokio-comp"] }
+apalis-redis = { version = "=0.7.4", default-features = false, features = ["tokio-comp"] }
+apalis-cron = "=0.7.4"
+moka = { version = "=0.12.16", features = ["future"] }
+redis = { version = "=0.32.7", default-features = false, features = ["tokio-comp", "connection-manager"] }
+deadpool-redis = { version = "=0.22.1", default-features = false, features = ["rt_tokio_1"] }
+lettre = { version = "=0.11.23", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls", "aws-lc-rs", "rustls-platform-verifier", "builder", "hostname"] }
+reqwest = { version = "=0.13.5", default-features = false, features = ["json", "form", "rustls"] }
+aws-sdk-s3 = { version = "=1.157.0", default-features = false, features = ["rustls", "rt-tokio", "behavior-version-latest"] }
+jsonwebtoken = { version = "=11.1.0", default-features = false, features = ["aws_lc_rs", "use_pem"] }
+argon2 = "=0.6.0"
+aes-gcm = "=0.11.1"
+rand = "=0.10.3"
+rsa = { version = "=0.9.10", features = ["sha2"] }
+sha2 = "=0.11.1"
+hmac = "=0.13.0"
+sha1 = "=0.11.0"
+tracing = "=0.1.44"
+tracing-subscriber = { version = "=0.3.23", features = ["env-filter", "json"] }
+sentry = { version = "=0.49.5", default-features = false, features = ["backtrace", "contexts", "panic", "reqwest", "rustls"] }
+sentry-tower = { version = "=0.49.5", features = ["http"] }
+# Sim side (docs/specs/client.md): libm is the only math the sim uses; syn/quote build the derives.
+libm = "=0.2.16"
+proc-macro2 = "=1.0.107"
+quote = "=1.0.47"
+syn = "=2.0.119"
+# bins/wasm (docs/specs/client.md §7). The wasm-bindgen CLI must match this pin exactly.
+wasm-bindgen = "=0.2.130"
+console_error_panic_hook = "=0.1.7"
+# Server spec (docs/specs/server.md §5): netcode, game server, loadbot.
+postcard = { version = "=1.2.0", default-features = false }
+ed25519-dalek = { version = "=2.2.0", default-features = false, features = ["std", "zeroize"] }
+bytes = "=1.12.1"
+rtrb = "=0.4.1"
+crossbeam-channel = "=0.5.17"
+hdrhistogram = { version = "=7.6.0", default-features = false }
+tokio-tungstenite = "=0.30.0"
+tikv-jemallocator = "=0.7.0"
+core_affinity = "=0.8.3"
+nix = { version = "=0.32.0", default-features = false, features = ["process"] }
+thread-priority = "=3.1.1"
+# Sim tests and benches (dev-dependencies only). allocation-counter owns the #[global_allocator],
+# so the no-alloc tests need no `unsafe` of ours.
+allocation-counter = "=0.8.1"
+criterion = { version = "=0.8.2", default-features = false, features = ["cargo_bench_support"] }
+# Property tests of the netcode codecs (server.md §10 T1).
+proptest = { version = "=1.12.0", default-features = false, features = ["std"] }
+# bins/loadbot command line.
+lexopt = "=0.3.2"
+
+# RSA key generation (the dev JWT pair made at boot) is bignum work: optimised in dev and
+# test builds it takes well under a second instead of seconds.
+[profile.dev.package.num-bigint-dig]
+opt-level = 3
+
+[profile.dev.package.rsa]
+opt-level = 3
+
+# Spec §9.1. [profile.release] stays the API's.
+[profile.wasm-release]
+inherits = "release"
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+overflow-checks = false
+
+[profile.game-release]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+overflow-checks = false
+
+[profile.profiling]
+inherits = "game-release"
+debug = true

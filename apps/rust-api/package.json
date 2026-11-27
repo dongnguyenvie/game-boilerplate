@@ -1,0 +1,27 @@
+{
+  "name": "rust-api",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "cargo run -p rb_bin_api",
+    "format": "cargo fmt --all",
+    "format:check": "cargo fmt --all --check",
+    "lint": "cargo clippy --workspace --all-targets -- -D warnings && cargo clippy --target wasm32-unknown-unknown -p rb_sim_math -p rb_sim_rng -p rb_sim_contract -p rb_sim_world -p rb_sim_netcode -p rb_bin_wasm -- -D warnings",
+    "typecheck": "cargo check --workspace --all-targets",
+    "openapi": "cargo run -q -p rb_bin_cli -- openapi > openapi.yaml",
+    "check:structure": "node tools/check_structure/check-structure.mjs",
+    "test": "cargo test --workspace",
+    "check:schema-names": "node tools/check_schema_names/check-schema-names.mjs",
+    "db:migrate": "cargo run -q -p rb_bin_cli -- migrate up",
+    "db:status": "cargo run -q -p rb_bin_cli -- migrate status",
+    "db:new": "cargo run -q -p rb_bin_cli -- migrate new",
+    "seed": "cargo run -q -p rb_bin_cli -- seed",
+    "check:migrations": "node tools/check_migrations/check-migrations.mjs",
+    "check:user-data": "node tools/check_user_data/check-user-data.mjs",
+    "build:wasm": "node ../../scripts/build-wasm.mjs",
+    "build:wasm:dev": "node ../../scripts/build-wasm.mjs --dev"
+  },
+  "devDependencies": {
+    "yaml": "2.9.1"
+  }
+}

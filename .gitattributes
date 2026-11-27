@@ -1,0 +1,2 @@
+# LF on every OS: prettier checks line endings, and the mail templates and fingerprints are embedded or compared byte for byte.
+* text=auto eol=lf

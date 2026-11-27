@@ -1,0 +1,15 @@
+node_modules
+pnpm-lock.yaml
+dist
+.turbo
+target
+*.rs
+*.toml
+*.sql
+apps/rust-api/Cargo.lock
+apps/rust-api/openapi.yaml
+apps/rust-api/crates/**/templates
+apps/rust-api/crates/**/tests/fixtures
+docs
+packages/contract/src/gen
+packages/sim-wasm/pkg

@@ -1,0 +1,21 @@
+# File and folder naming (pnpm check). Rust crate folders are snake_case (rb_<group>_<folder>);
+# TypeScript files are kebab-case.
+ls:
+  apps/web/src:
+    .dir: kebab-case
+    .ts: kebab-case
+  packages/*/src:
+    .dir: kebab-case
+    .ts: kebab-case
+  apps/rust-api/crates:
+    .dir: snake_case
+    .rs: snake_case
+  scripts:
+    .mjs: kebab-case
+
+ignore:
+  - .git
+  - node_modules
+  - apps/rust-api/target
+  # Vendored mail templates: a folder is named like its template (kebab-case, as the modules send it).
+  - apps/rust-api/crates/infra/mailer/templates

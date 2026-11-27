@@ -1,0 +1,10 @@
+# Both images build from the repository root and copy apps/rust-api only.
+**
+!apps/rust-api
+apps/rust-api/target
+apps/rust-api/**/target
+apps/rust-api/**/node_modules
+apps/rust-api/**/.env
+apps/rust-api/**/.env.*
+# A test of rb_kernel_config includes it, and cargo chef copies the tree as it is.
+!apps/rust-api/.env.example

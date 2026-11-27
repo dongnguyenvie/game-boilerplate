@@ -1,0 +1,4 @@
+# wasm flags live here, not in RUSTFLAGS, so clippy for wasm32 and the wasm build share artifacts
+# (docs/specs/client.md §0.3 #11). Lane-wise f32 SIMD is IEEE, and Rust never contracts to FMA.
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "target-feature=+simd128", "-C", "link-arg=--max-memory=67108864"]
