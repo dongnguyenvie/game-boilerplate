@@ -1,0 +1,43 @@
+[package]
+name = "rb_mod_auth"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_kernel_core = { path = "../../kernel/core" }
+rb_kernel_db = { path = "../../kernel/db" }
+rb_kernel_http = { path = "../../kernel/http" }
+rb_kernel_platform = { path = "../../kernel/platform" }
+rb_infra_events = { path = "../../infra/events", default-features = false }
+rb_infra_queue = { path = "../../infra/queue", default-features = false }
+axum.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+utoipa.workspace = true
+rb_mod_auth_port = { path = "../auth_port" }
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+rand.workspace = true
+sqlx.workspace = true
+tracing.workspace = true
+rb_infra_cache = { path = "../../infra/cache", default-features = false }
+rb_infra_ratelimit = { path = "../../infra/ratelimit", default-features = false }
+rb_infra_security = { path = "../../infra/security" }
+rb_mod_users_port = { path = "../users_port" }
+jsonwebtoken.workspace = true
+reqwest.workspace = true
+rb_kernel_config = { path = "../../kernel/config" }
+rb_infra_mailer = { path = "../../infra/mailer", default-features = false }
+rb_infra_sms = { path = "../../infra/sms", default-features = false }
+rb_infra_observability = { path = "../../infra/observability" }
+phonenumber.workspace = true
+
+[dev-dependencies]
+rb_kernel_testkit = { path = "../../kernel/testkit" }
+rb_infra_cache = { path = "../../infra/cache", features = ["memory"] }
+tokio = { workspace = true, features = ["test-util"] }

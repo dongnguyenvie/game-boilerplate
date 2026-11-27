@@ -1,0 +1,14 @@
+[package]
+name = "rb_mod_auth_port"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+# What other modules may use of auth: topics and payloads (DTOs) only, no storage, no HTTP.
+[dependencies]
+serde.workspace = true
+chrono.workspace = true
+utoipa.workspace = true
