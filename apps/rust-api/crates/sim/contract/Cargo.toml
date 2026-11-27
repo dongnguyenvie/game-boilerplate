@@ -1,0 +1,11 @@
+[package]
+name = "rb_sim_contract"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_sim_contract_derive = { path = "../contract_derive" }

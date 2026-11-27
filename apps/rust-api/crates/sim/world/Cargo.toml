@@ -1,0 +1,21 @@
+[package]
+name = "rb_sim_world"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+rb_sim_contract = { path = "../contract" }
+rb_sim_math = { path = "../math" }
+rb_sim_rng = { path = "../rng" }
+
+[dev-dependencies]
+allocation-counter.workspace = true
+criterion.workspace = true
+
+[[bench]]
+name = "world"
+harness = false

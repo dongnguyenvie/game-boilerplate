@@ -1,0 +1,15 @@
+[package]
+name = "rb_sim_rng"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+
+[[bench]]
+name = "rng"
+harness = false
