@@ -1,0 +1,16 @@
+{
+  "name": "@repo/sim-wasm",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit",
+    "check-parity": "tsc --noEmit -p tsconfig.parity.json"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

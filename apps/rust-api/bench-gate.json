@@ -1,0 +1,36 @@
+{
+  "comment": "Limits of scripts/bench-gate.mjs (pnpm gates:game). Medians in ns, sizes in bytes. max is the gate: about 2x baseline (the median on the reference machine when recorded) and never above budget. budget is the spec's number (docs/specs/client.md 0.2, 3.2, 6.6, 6.7, 7.4; server.md 2 and 9), reported as met or missed. Change a baseline or max in its own commit and update docs/performance.md.",
+  "reference_machine": "Apple M4 (10 cores, 16 GB), macOS 15.5, rustc 1.99.1, Node 24",
+  "native": {
+    "rng_next_u32_x1000": { "baseline": 930, "max": 1900, "budget": 2000 },
+    "world_tick_50k": { "baseline": 55000, "max": 110000, "budget": 1500000 },
+    "state_hash_50k": { "baseline": 510000, "max": 1000000, "budget": 1000000 },
+    "save_into_50k": { "baseline": 280000, "max": 560000 },
+    "load_50k": { "baseline": 345000, "max": 690000 },
+    "copy_from_50k": { "baseline": 28000, "max": 60000 },
+    "copy_from_arena8": { "baseline": 93, "max": 200, "budget": 10000 },
+    "predict_step_arena8": { "baseline": 680, "max": 1400, "budget": 250000 },
+    "snapshot_write_50k_all_visible": { "baseline": 54000, "max": 110000 },
+    "snapshot_write_50k_culled": { "baseline": 108000, "max": 220000 },
+    "encode_tick_block": { "baseline": 37, "max": 80, "budget": 500 },
+    "write_relay_1": { "baseline": 3, "max": 10, "budget": 300 },
+    "relay_decode_3": { "baseline": 78, "max": 160, "budget": 1000 },
+    "decode_input_3": { "baseline": 6, "max": 15, "budget": 200 },
+    "delta_writer_1000": { "baseline": 7500, "max": 16000, "budget": 50000 },
+    "grid_rebuild_1000": { "baseline": 2750, "max": 6000, "budget": 10000 },
+    "select_top_64_of_1000": { "baseline": 1200, "max": 2500 },
+    "predictor_reconcile_16": { "baseline": 12000, "max": 25000, "budget": 4000000 },
+    "predictor_reconcile_48": { "baseline": 40000, "max": 85000, "budget": 4000000 },
+    "sync_encode_100p_tick": { "baseline": 810000, "max": 1700000, "budget": 5000000 },
+    "room_tick_40_arena8": { "baseline": 76000, "max": 160000 },
+    "room_tick_40_sync8": { "baseline": 317000, "max": 650000 }
+  },
+  "wasm": {
+    "wasm_step_50k": { "baseline": 59000, "max": 120000, "budget": 3000000 },
+    "wasm_snapshot_write_50k_all_visible": { "baseline": 57000, "max": 120000, "budget": 1000000 },
+    "wasm_snapshot_write_50k_culled": { "baseline": 74000, "max": 150000, "budget": 1000000 }
+  },
+  "size": {
+    "wasm_brotli_bytes": { "baseline": 36727, "max": 73500, "budget": 307200 }
+  }
+}

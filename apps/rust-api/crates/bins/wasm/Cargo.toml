@@ -1,0 +1,33 @@
+[package]
+name = "rb_bin_wasm"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rb_sim_contract = { path = "../../sim/contract" }
+rb_sim_math = { path = "../../sim/math" }
+rb_sim_world = { path = "../../sim/world" }
+rb_sim_netcode = { path = "../../sim/netcode", optional = true }
+wasm-bindgen.workspace = true
+console_error_panic_hook.workspace = true
+
+[features]
+# The online sim (`NetSim`, server spec §5.10.5).
+default = ["net"]
+net = ["dep:rb_sim_netcode"]
+
+[dev-dependencies]
+allocation-counter.workspace = true
+criterion.workspace = true
+rb_sim_rng = { path = "../../sim/rng" }
+
+[[bench]]
+name = "snapshot"
+harness = false
