@@ -1,0 +1,28 @@
+[package]
+name = "rb_sim_netcode"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[lints]
+workspace = true
+
+[features]
+# `testkit::Crowd`: the synthetic crowd of the state-sync encoder tests and bench (B3).
+testkit = []
+
+[dependencies]
+rb_sim_contract = { path = "../contract" }
+rb_sim_world = { path = "../world" }
+serde = { workspace = true }
+postcard = { workspace = true }
+
+[dev-dependencies]
+allocation-counter.workspace = true
+criterion.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "netcode"
+harness = false
+required-features = ["testkit"]
