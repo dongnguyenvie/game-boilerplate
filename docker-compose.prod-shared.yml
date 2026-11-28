@@ -1,0 +1,164 @@
+# Variant of docker-compose.prod.yml for a server with a SHARED Postgres and Redis (no database or cache
+# containers in this stack). Keep the two files in step. DATABASE_URL must point at a database and role
+# made for this app; REDIS_URL at the shared Redis (pick a free db index, e.g. redis://host:6379/5, and keep
+# REDIS_KEY_PREFIX unique, required here, e.g. my-game:). The job queue lives in Redis: the shared Redis
+# must not evict keys (maxmemory-policy noeviction), or queued jobs can vanish. The api and game must share a
+# network with them (Dokploy: dokploy-network).
+# Production stack for a Dokploy "Docker Compose" service (docs/deploy.md). No host ports: Dokploy's
+# Traefik reaches api:7001 and game:7000 through the domains set in its UI. Named volumes only.
+# Variables: .env.prod.example. Check with:
+#   docker compose -f docker-compose.prod.yml --env-file <env file> config -q
+
+# Images come from GHCR, built by the manual workflows api-image.yml and game-image.yml. To build from
+# source instead, add docker-compose.build.yml (docs/deploy.md, "Run the stack locally").
+x-api-image: &api-image
+  image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER}/game-boilerplate-api:${IMAGE_TAG:-latest}
+
+x-api-env: &api-env
+  APP_ENV: production
+  NODE_ENV: production
+  TZ: UTC
+  PORT: '7001'
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+
+  DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+  REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+  REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:?set REDIS_KEY_PREFIX}
+  # The matchmaker reads the game node's status from the cache, so the cache must be redis.
+  CACHE_DRIVER: redis
+  PUBSUB_DRIVER: redis
+  QUEUE_DRIVER: redis
+  DEPLOY_MODE: single
+
+  PUBLIC_API_URL: ${PUBLIC_API_URL:?set PUBLIC_API_URL}
+  PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:?set PUBLIC_WEB_URL}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:?set CORS_ALLOWED_ORIGINS}
+  TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+  PUBLIC_API_DOCS: ${PUBLIC_API_DOCS:-false}
+
+  JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?set JWT_PRIVATE_KEY}
+  JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?set JWT_PUBLIC_KEY}
+  AUTH_OTP_SECRET: ${AUTH_OTP_SECRET:?set AUTH_OTP_SECRET}
+  # Temporary sign-in by email alone (docs/decisions.md); off unless set.
+  AUTH_EMAIL_BYPASS: ${AUTH_EMAIL_BYPASS:-false}
+  APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:?set APP_ENCRYPTION_KEY}
+  MARKETING_UNSUBSCRIBE_SECRET: ${MARKETING_UNSUBSCRIBE_SECRET:?set MARKETING_UNSUBSCRIBE_SECRET}
+  EMAIL_WEBHOOK_SECRET: ${EMAIL_WEBHOOK_SECRET:-}
+
+  MATCHMAKING_GAME_SERVERS: ${GAME_SERVER_ID:-prod-1}
+  MATCHMAKING_TICKET_KEY: ${MATCHMAKING_TICKET_KEY:?set MATCHMAKING_TICKET_KEY}
+  MATCHMAKING_TICKET_KID: ${MATCHMAKING_TICKET_KID:-1}
+  MATCHMAKING_FILL_WAIT_MS: ${MATCHMAKING_FILL_WAIT_MS:-1000}
+
+  SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  SMTP_USER: ${SMTP_USER:-}
+  SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  SMTP_SECURE: ${SMTP_SECURE:-false}
+  MAIL_FROM: ${MAIL_FROM:?set MAIL_FROM}
+  MARKETING_MAIL_FROM: ${MARKETING_MAIL_FROM:-}
+  SUPPORT_INBOX_EMAIL: ${SUPPORT_INBOX_EMAIL:-}
+
+  # Production refuses the stub and email SMS drivers.
+  SMS_PROVIDER: twilio
+  SMS_ALLOWED_COUNTRIES: ${SMS_ALLOWED_COUNTRIES:-VN}
+  TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+  TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN:-}
+  TWILIO_MESSAGING_SERVICE_SID: ${TWILIO_MESSAGING_SERVICE_SID:-}
+  TWILIO_FROM: ${TWILIO_FROM:-}
+
+  GOOGLE_CLIENT_ID_WEB: ${GOOGLE_CLIENT_ID_WEB:-}
+  GOOGLE_CLIENT_ID_IOS: ${GOOGLE_CLIENT_ID_IOS:-}
+  GOOGLE_CLIENT_ID_ANDROID: ${GOOGLE_CLIENT_ID_ANDROID:-}
+  FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
+  FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+  APPLE_BUNDLE_ID: ${APPLE_BUNDLE_ID:-}
+  APPLE_SERVICES_ID: ${APPLE_SERVICES_ID:-}
+  APPLE_TEAM_ID: ${APPLE_TEAM_ID:-}
+  APPLE_KEY_ID: ${APPLE_KEY_ID:-}
+  APPLE_PRIVATE_KEY: ${APPLE_PRIVATE_KEY:-}
+
+  S3_BUCKET: ${S3_BUCKET:-}
+  S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+  S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_ENDPOINT: ${S3_ENDPOINT:-}
+  S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+  S3_KEY_PREFIX: ${S3_KEY_PREFIX:-}
+  S3_PUBLIC_URL: ${S3_PUBLIC_URL:-}
+  PHOTO_CDN_URL: ${PHOTO_CDN_URL:-}
+
+  SENTRY_DSN: ${SENTRY_DSN:-}
+  POSTHOG_KEY: ${POSTHOG_KEY:-}
+
+services:
+  # One shot on every deploy: pending migrations, then the idempotent reference data (legal documents,
+  # app config, the first admin when ADMIN_EMAIL and ADMIN_PASSWORD are set). The api waits for it.
+  migrate:
+    <<: *api-image
+    restart: 'no'
+    networks: [dokploy-network, default]
+    mem_limit: ${API_MEM_LIMIT:-256m}
+    entrypoint: ['/bin/sh', '-c', '/usr/local/bin/cli migrate up && /usr/local/bin/cli seed']
+    environment:
+      <<: *api-env
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
+  api:
+    <<: *api-image
+    restart: unless-stopped
+    networks: [dokploy-network, default]
+    mem_limit: ${API_MEM_LIMIT:-256m}
+    environment: *api-env
+    expose:
+      - '7001'
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      # Liveness. Traefik drops an unhealthy container, so a short database outage must not count.
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:7001/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
+    stop_grace_period: 20s
+
+  game:
+    image: ghcr.io/${GHCR_OWNER:?set GHCR_OWNER}/game-boilerplate-game:${IMAGE_TAG:-latest}
+    restart: unless-stopped
+    networks: [dokploy-network, default]
+    mem_limit: ${GAME_MEM_LIMIT:-256m}
+    environment:
+      GAME_ENV: production
+      GAME_SERVER_ID: ${GAME_SERVER_ID:-prod-1}
+      # "local" is the matchmaker's default region; the web client sends another only with ?region=.
+      GAME_REGION: ${GAME_REGION:-local}
+      # What clients dial, sent to them in the match ticket: wss through the TLS proxy.
+      GAME_PUBLIC_URL: ${GAME_PUBLIC_URL:?set GAME_PUBLIC_URL}
+      # Exact page origins allowed to open /play, comma separated. Empty would allow any.
+      GAME_ALLOWED_ORIGINS: ${GAME_ALLOWED_ORIGINS:?set GAME_ALLOWED_ORIGINS}
+      GAME_TICKET_KEYS: ${GAME_TICKET_KEYS:?set GAME_TICKET_KEYS}
+      GAME_DIRECTORY: redis
+      GAME_DRAIN_GRACE_S: ${GAME_DRAIN_GRACE_S:-30}
+      REDIS_URL: ${REDIS_URL:?set REDIS_URL}
+      REDIS_KEY_PREFIX: ${REDIS_KEY_PREFIX:?set REDIS_KEY_PREFIX}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+    expose:
+      - '7000'
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '-o', '/dev/null', 'http://127.0.0.1:7001/healthz']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 5s
+    # Longer than GAME_DRAIN_GRACE_S, so running matches can end before the kill.
+    stop_grace_period: ${GAME_STOP_GRACE_PERIOD:-45s}
+
+# Dokploy adds dokploy-network only to services with a domain; migrate needs it too, to reach the shared
+# Postgres.
+networks:
+  dokploy-network:
+    external: true

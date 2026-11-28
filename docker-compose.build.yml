@@ -1,0 +1,15 @@
+# Build the api and game images from source instead of pulling them from GHCR:
+#   docker compose -f docker-compose.prod.yml -f docker-compose.build.yml --env-file <env file> up -d --build --wait
+x-api-build: &api-build
+  context: .
+  dockerfile: apps/rust-api/Dockerfile
+
+services:
+  migrate:
+    build: *api-build
+  api:
+    build: *api-build
+  game:
+    build:
+      context: .
+      dockerfile: apps/rust-api/docker/game.Dockerfile
