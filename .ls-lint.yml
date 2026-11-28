@@ -4,6 +4,9 @@ ls:
   apps/web/src:
     .dir: kebab-case
     .ts: kebab-case
+  apps/mobile/src:
+    .dir: kebab-case
+    .ts: kebab-case
   packages/*/src:
     .dir: kebab-case
     .ts: kebab-case
@@ -16,6 +19,9 @@ ls:
 ignore:
   - .git
   - node_modules
+  - apps/mobile/ios
+  - apps/mobile/android
+  - apps/mobile/www
   - apps/rust-api/target
   # Vendored mail templates: a folder is named like its template (kebab-case, as the modules send it).
   - apps/rust-api/crates/infra/mailer/templates

@@ -13,3 +13,6 @@ apps/rust-api/crates/**/tests/fixtures
 docs
 packages/contract/src/gen
 packages/sim-wasm/pkg
+apps/mobile/ios
+apps/mobile/android
+apps/mobile/www

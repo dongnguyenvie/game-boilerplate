@@ -15,6 +15,7 @@ Instructions for coding agents. [README.md](README.md) has setup, the local onli
 | Worker, tiers, clock, input, net client | `packages/engine`                                         |
 | 2D and 3D drawing                       | `packages/renderer-pixi`, `packages/renderer-three`       |
 | Storage, lifecycle, device, shells      | `packages/platform` (`docs/specs/multiplatform.md`)       |
+| iOS and Android apps (Capacitor)        | `apps/mobile` ([README](apps/mobile/README.md))           |
 | Boot, camera, HUD, lobby                | `apps/web/src`                                            |
 
 More rules: [apps/rust-api/CLAUDE.md](apps/rust-api/CLAUDE.md), [packages/engine/CLAUDE.md](packages/engine/CLAUDE.md).
