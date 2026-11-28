@@ -1,0 +1,24 @@
+{
+  "name": "desktop",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "build": "node scripts/build.mjs",
+    "build:frontend": "node scripts/build-frontend.mjs",
+    "tauri": "tauri",
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/platform": "workspace:*",
+    "@tauri-apps/api": "^2.12.5",
+    "@tauri-apps/plugin-store": "^2.5.1"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.12.6",
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.4"
+  }
+}

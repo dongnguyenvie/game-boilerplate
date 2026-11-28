@@ -8,7 +8,7 @@
   "scripts": {
     "check": "node scripts/check.mjs",
     "dev": "turbo run dev",
-    "build": "turbo run build",
+    "build": "turbo run build --filter=!desktop",
     "format": "prettier --write . && cargo fmt --all --manifest-path apps/rust-api/Cargo.toml",
     "lint:names": "ls-lint",
     "check:strip": "node scripts/check-strip.mjs",
