@@ -59,7 +59,7 @@ Details: [client spec](docs/specs/client.md), [server spec](docs/specs/server.md
 | `apps/web`                                          | Vite client: boot, controls, HUD, online lobby, Playwright tests (`e2e/`)                          |
 | `apps/mobile`                                       | Capacitor iOS and Android apps around the web build ([README](apps/mobile/README.md))              |
 | `apps/rust-api`                                     | the Cargo workspace ([README](apps/rust-api/README.md)), SQL migrations, Dockerfiles, fuzz targets |
-| `packages/engine`                                   | worker host, frame transport tiers, clock, input, net client, renderer interface                   |
+| `apps/desktop`                                      | Tauri 2 shell around the web client ([README](apps/desktop/README.md))                             |
 | `packages/renderer-pixi`, `packages/renderer-three` | the 2D and 3D renderers                                                                            |
 | `packages/contract`                                 | render contract views over the generated layout                                                    |
 | `packages/sim-wasm`                                 | TypeScript wrapper of the WASM sim (`pkg/` is generated)                                           |
@@ -142,7 +142,8 @@ Run from the repository root.
 | `pnpm --filter mobile sync`       | web build into the iOS and Android projects; `ios` and `android` also launch them ([README](apps/mobile/README.md))                                        |
 | `pnpm gen renderer --keep 2d\|3d` | remove the other renderer; preview with `--dry-run`                                                                                                        |
 | `pnpm --filter rust-api openapi`  | write the API's `openapi.yaml`                                                                                                                             |
-| `pnpm gates:game`                 | **slow:** Rust tests, wasm build, native ↔ wasm hash, bench gate                                                                                           |
+| `pnpm --filter desktop dev`       | Tauri shell on the web client's dev server ([apps/desktop](apps/desktop/README.md))                                                                        |
+| `pnpm --filter desktop build`     | the web client's build and the native package of the shell; not part of root `pnpm build`                                                                  |
 | `pnpm gates:web`                  | web checks, wasm parity, platform tests, web build                                                                                                         |
 
 Tests, benches and load tools are not part of `pnpm check`. [docs/performance.md](docs/performance.md) says how to

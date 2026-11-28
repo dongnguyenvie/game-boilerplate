@@ -16,3 +16,4 @@ packages/sim-wasm/pkg
 apps/mobile/ios
 apps/mobile/android
 apps/mobile/www
+apps/desktop/src-tauri/gen

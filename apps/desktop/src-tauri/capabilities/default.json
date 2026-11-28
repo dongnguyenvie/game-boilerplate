@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The main window: window events and the store the platform adapter uses",
+  "windows": ["main"],
+  "permissions": ["core:default", "store:default"]
+}

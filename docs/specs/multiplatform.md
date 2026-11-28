@@ -5,7 +5,8 @@ auto-merge into it; this branch merges into `main` once all targets work.
 
 ## Targets
 - Web: `apps/web` (existing, Vite).
-- Desktop: `apps/desktop`, Tauri 2 (Windows, macOS, Linux) wrapping the web build.
+- Desktop: `apps/desktop`, Tauri 2 (Windows, macOS, Linux) wrapping the web build
+  ([README](../../apps/desktop/README.md)).
 - Mobile: `apps/mobile`, Capacitor (iOS, Android) wrapping the web build.
 
 ## Shared

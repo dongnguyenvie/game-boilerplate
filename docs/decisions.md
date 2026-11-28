@@ -1,15 +1,35 @@
 # Decisions
 
-## `apps/mobile`: Capacitor around the web build
+## `apps/desktop`: Tauri 2 around the web build
 
-- **The web build is bundled as it is.** The adapter is its own Vite bundle, added to the copied `index.html` as a
-  module script ahead of the game's, so `apps/web` has no Capacitor code or dependency. Live reload against the Vite
-  dev server is not set up.
-- **No new touch layer.** The web client already has twin sticks behind `device.isTouch`.
-- **Swift Package Manager** (the Capacitor 8 default), so there are no Pods.
-- **`MOBILE_QUERY`** sets the game's query string at build time, to reach the 3D renderer or the lobby in an app. An
-  in-game setting would change game code.
-- **Orientation stays free**: the game already works in portrait and asks for a rotation.
+- **The shell serves the web app's own production build** (`apps/web/dist`) and adds one file to it: the adapter's
+  bundle, as a module script ahead of the game's. Nothing of the game is built or configured a second time, so a
+  change to `apps/web`'s Vite config or output reaches the desktop build unchanged.
+- **Dev runs the web app's dev server**, from `apps/desktop/vite.config.ts` (the web config merged with a plugin
+  that adds the same script), so HMR and the COOP/COEP headers are the web app's.
+- **`src-tauri` is a Cargo workspace of its own**, not a member of `apps/rust-api`: that workspace's rules (one
+  exact pin per dependency, the crate structure check, its lock file in the Dockerfiles) are for the server and
+  the sim, and do not fit a GUI dependency tree. `pnpm check` does not cover it; `pnpm --filter desktop build`
+  compiles it.
+- **Storage is the Tauri store plugin** (`platform.json`, a JSON file in the app config directory) rather than
+  a file the shell reads and writes itself: the plugin has the permissions, the atomic write and the path.
+- **A window without focus counts as not visible, and pauses the game.** A browser tab is hidden when left; a
+  desktop window only loses focus. The engine already released the sticks on `blur`.
+## `apps/desktop`: Tauri 2 around the web build
+
+- **The shell serves the web app's own production build** (`apps/web/dist`) and adds one file to it: the adapter's
+  bundle, as a module script ahead of the game's. Nothing of the game is built or configured a second time, so a
+  change to `apps/web`'s Vite config or output reaches the desktop build unchanged.
+- **Dev runs the web app's dev server**, from `apps/desktop/vite.config.ts` (the web config merged with a plugin
+  that adds the same script), so HMR and the COOP/COEP headers are the web app's.
+- **`src-tauri` is a Cargo workspace of its own**, not a member of `apps/rust-api`: that workspace's rules (one
+  exact pin per dependency, the crate structure check, its lock file in the Dockerfiles) are for the server and
+  the sim, and do not fit a GUI dependency tree. `pnpm check` does not cover it; `pnpm --filter desktop build`
+  compiles it.
+- **Storage is the Tauri store plugin** (`platform.json`, a JSON file in the app config directory) rather than
+  a file the shell reads and writes itself: the plugin has the permissions, the atomic write and the path.
+- **A window without focus counts as not visible, and pauses the game.** A browser tab is hidden when left; a
+  desktop window only loses focus. The engine already released the sticks on `blur`.
 
 ## `@repo/platform`: one interface for web, Tauri and Capacitor
 
