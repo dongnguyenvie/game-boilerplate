@@ -1,0 +1,95 @@
+/* The touch overlay. The sticks use client coordinates, so the layer covers the whole viewport;
+   the fixed parts keep inside the safe area. */
+.touch-ui {
+  display: none;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  touch-action: none;
+  z-index: 3;
+}
+.touch .touch-ui {
+  display: block;
+}
+.touch-base,
+.touch-knob,
+.touch-rest {
+  position: absolute;
+  box-sizing: border-box;
+  border-radius: 50%;
+}
+.touch-base,
+.touch-knob {
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+/* The base's radius is TOUCH_STICK_RADIUS (60). */
+.touch-base {
+  width: 120px;
+  height: 120px;
+  margin: -60px 0 0 -60px;
+  background: rgb(0 0 0 / 0.2);
+  border: 2px solid rgb(255 255 255 / 0.45);
+}
+.touch-knob {
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  background: rgb(255 255 255 / 0.55);
+}
+.touch-rest {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  width: 88px;
+  height: 88px;
+  border: 2px dashed rgb(255 255 255 / 0.25);
+}
+.touch-rest-move {
+  left: calc(env(safe-area-inset-left, 0px) + 24px);
+}
+.touch-rest-aim {
+  right: calc(env(safe-area-inset-right, 0px) + 24px);
+}
+.touch-rotate {
+  display: none;
+  position: absolute;
+  left: 50%;
+  top: 62%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 90%;
+  padding: 6px 12px;
+  background: rgb(0 0 0 / 0.55);
+  border-radius: 6px;
+  color: #f2f4f8;
+  font:
+    13px/1.35 system-ui,
+    sans-serif;
+  text-align: center;
+}
+@media (orientation: portrait) {
+  .touch-rotate {
+    display: block;
+  }
+}
+.touch-fullscreen {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  transform: translateX(-50%);
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  background: rgb(0 0 0 / 0.4);
+  border: 1px solid rgb(255 255 255 / 0.35);
+  border-radius: 6px;
+  color: #f2f4f8;
+  font-size: 20px;
+  line-height: 1;
+  pointer-events: auto;
+}
+.touch-base[hidden],
+.touch-knob[hidden] {
+  display: none;
+}

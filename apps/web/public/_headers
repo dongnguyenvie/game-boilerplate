@@ -1,0 +1,13 @@
+# Cloudflare Pages response headers (docs/deploy.md). Dev and preview set the first two in
+# vite.config.ts. Without them the page has no SharedArrayBuffer and the engine drops to tier B.
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+
+# Vite puts a content hash in every file name under /assets/.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# instantiateStreaming needs this exact type.
+/assets/*.wasm
+  Content-Type: application/wasm

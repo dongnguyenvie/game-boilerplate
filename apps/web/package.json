@@ -1,0 +1,29 @@
+{
+  "name": "web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:noisolation": "vite --mode noisolation",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "preview:noisolation": "vite preview --mode noisolation",
+    "check-types": "tsc --noEmit && tsc -p e2e",
+    "test:e2e": "playwright test --project=smoke",
+    "test:perf": "playwright test --project=perf",
+    "test:online": "playwright test --project=online"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@types/node": "^24.19.4",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.4"
+  },
+  "dependencies": {
+    "@repo/contract": "workspace:*",
+    "@repo/engine": "workspace:*",
+    "@repo/renderer-pixi": "workspace:*",
+    "@repo/renderer-three": "workspace:*"
+  }
+}
