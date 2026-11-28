@@ -1,5 +1,16 @@
 # Decisions
 
+## `apps/mobile`: Capacitor around the web build
+
+- **The web build is bundled as it is.** The adapter is its own Vite bundle, added to the copied `index.html` as a
+  module script ahead of the game's, so `apps/web` has no Capacitor code or dependency. Live reload against the Vite
+  dev server is not set up.
+- **No new touch layer.** The web client already has twin sticks behind `device.isTouch`.
+- **Swift Package Manager** (the Capacitor 8 default), so there are no Pods.
+- **`MOBILE_QUERY`** sets the game's query string at build time, to reach the 3D renderer or the lobby in an app. An
+  in-game setting would change game code.
+- **Orientation stays free**: the game already works in portrait and asks for a rotation.
+
 ## `@repo/platform`: one interface for web, Tauri and Capacitor
 
 - **Adapters register at runtime** (`registerPlatform`) instead of the web app importing them, so a shell adds one

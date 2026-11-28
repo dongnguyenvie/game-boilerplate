@@ -55,6 +55,13 @@ shell has two ways: import the adapter module ahead of the game's entry in its o
 ahead of the game's in the page. The registry sits on `globalThis`, so a separately bundled adapter reaches the same
 one. Registration must not wait on a top-level `await`.
 
+### The Capacitor app
+
+`apps/mobile` takes the second way: `scripts/build-www.mjs` copies the `apps/web` build and puts its separately
+bundled adapter ahead of the game's script. The adapter replaces `storage`, `lifecycle`, `haptics` and `orientation`,
+hides the status bar and keeps the web `device`. The page is not cross-origin isolated there, so the engine runs
+tier B ([README](../../apps/mobile/README.md)).
+
 ### What stays on the DOM
 
 - `packages/engine` listens to `visibilitychange`, window `blur` and input events itself: it pauses the sim and

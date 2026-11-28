@@ -57,6 +57,7 @@ Details: [client spec](docs/specs/client.md), [server spec](docs/specs/server.md
 | Path                                                | Contents                                                                                           |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `apps/web`                                          | Vite client: boot, controls, HUD, online lobby, Playwright tests (`e2e/`)                          |
+| `apps/mobile`                                       | Capacitor iOS and Android apps around the web build ([README](apps/mobile/README.md))              |
 | `apps/rust-api`                                     | the Cargo workspace ([README](apps/rust-api/README.md)), SQL migrations, Dockerfiles, fuzz targets |
 | `packages/engine`                                   | worker host, frame transport tiers, clock, input, net client, renderer interface                   |
 | `packages/renderer-pixi`, `packages/renderer-three` | the 2D and 3D renderers                                                                            |
@@ -138,6 +139,7 @@ Run from the repository root.
 | `pnpm generate`                   | render contract TypeScript and the WASM sim; `pnpm generate:contract` for the first only                                                                   |
 | `pnpm --filter web build`         | type check and production build of the client (after `pnpm generate`)                                                                                      |
 | `pnpm --filter web preview`       | serve that build; `preview:noisolation` drops COOP/COEP (tier B)                                                                                           |
+| `pnpm --filter mobile sync`       | web build into the iOS and Android projects; `ios` and `android` also launch them ([README](apps/mobile/README.md))                                        |
 | `pnpm gen renderer --keep 2d\|3d` | remove the other renderer; preview with `--dry-run`                                                                                                        |
 | `pnpm --filter rust-api openapi`  | write the API's `openapi.yaml`                                                                                                                             |
 | `pnpm gates:game`                 | **slow:** Rust tests, wasm build, native ↔ wasm hash, bench gate                                                                                           |

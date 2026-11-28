@@ -53,6 +53,7 @@ rename below becomes a likely merge conflict.
 | Data export read-me | `Boilerplate: …` | `crates/modules/users/src/app/build_data_export.rs` |
 | Mail senders | `Boilerplate <…@boilerplate.example.com>`, `Game <no-reply@example.com>` | `crates/kernel/config/src/groups.rs`, `crates/infra/mailer/src/lib.rs` (tests), both `.env.example` files |
 | Page title | `<title>Game</title>` | `apps/web/index.html` |
+| Mobile app id and name | `com.example.gameboilerplate`, `Game` | `apps/mobile/capacitor.config.ts`; in `apps/mobile/android/app`: `build.gradle`, `res/values/strings.xml` and `MainActivity.java` with its folder; in `apps/mobile/ios/App`: `App.xcodeproj/project.pbxproj` (`PRODUCT_BUNDLE_IDENTIFIER`) and `App/Info.plist` (`CFBundleDisplayName`) |
 | Spec and docs | `docs/web-game-boilerplate.md` and the files that cite it | rename or replace it, then fix the references (`docs/worker-rules.md`, `docs/specs/`, `tools/check_structure`, `apps/rust-api/README.md`, `README.md` and the agent docs) |
 
 (`crates/…` and `tools/…` are under `apps/rust-api`.)
