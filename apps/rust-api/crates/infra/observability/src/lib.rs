@@ -3,16 +3,19 @@
 //! - [`logging`]: `tracing-subscriber`, JSON in production and pretty elsewhere, level from
 //!   `LOG_LEVEL` (`RUST_LOG` directives win when set).
 //! - [`sentry_setup`]: Sentry, off without a DSN, with the `sentry-tower` layers for HTTP.
+//! - [`log_ring`]: the last N events in memory, for the agent debug routes.
 //! - [`analytics`]: the [`Analytics`] trait, a no-op driver and PostHog over `reqwest`.
 //!
 //! Not ported: OpenTelemetry/OTLP export (`OTEL_EXPORTER_OTLP_ENDPOINT`). No OTel crate is pinned
 //! in the workspace; spans exist through `tracing` and reach Sentry only.
 
 pub mod analytics;
+pub mod log_ring;
 pub mod logging;
 pub mod sentry_setup;
 
 pub use analytics::{Analytics, NoopAnalytics, PostHog, PostHogOptions};
+pub use log_ring::{LogRecord, LogRing};
 pub use logging::{LogFormat, LogOptions, init_logging};
 pub use sentry_setup::{
     NewSentryLayer, SentryGuard, SentryHttpLayer, SentryOptions, capture_error, init_sentry,

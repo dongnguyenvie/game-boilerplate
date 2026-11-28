@@ -147,6 +147,8 @@ impl HostAdmission {
         h.metrics.sessions.fetch_add(1, Ordering::Relaxed);
         tracing::debug!(
             session = session.0,
+            match_id = %id,
+            slot = claims.slot,
             route_us,
             admit_us = started.elapsed().as_micros() as u64,
             "admitted"

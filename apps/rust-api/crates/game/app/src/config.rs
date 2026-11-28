@@ -179,6 +179,11 @@ impl GameConfig {
                 "GAME_DIRECTORY=redis needs GAME_REDIS_URL or REDIS_URL".into(),
             ));
         }
+        if cfg!(feature = "agent-debug") && self.production() {
+            return Err(AppError::Config(
+                "this binary was built with the agent-debug feature; it refuses GAME_ENV=production".into(),
+            ));
+        }
         if self.production() {
             if self.directory != DirectoryKind::Redis {
                 return Err(AppError::Config(

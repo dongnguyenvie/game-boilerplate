@@ -91,6 +91,7 @@ pub async fn build(cfg: &GameConfig) -> Result<(HostConfig, Providers), AppError
         modes: modes::MODES,
         room_defaults: RoomDefaults::default(),
         drain_grace: cfg.drain_grace,
+        debug: observe::debug_logs(),
     };
     Ok((host, providers))
 }

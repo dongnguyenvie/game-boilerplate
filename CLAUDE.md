@@ -4,21 +4,22 @@ Instructions for coding agents. [README.md](README.md) has setup, the local onli
 
 ## Project map
 
-| Task                                    | Where                                                       |
-| --------------------------------------- | ----------------------------------------------------------- |
-| Game rules, state, physics, bots        | `apps/rust-api/crates/sim/world`                            |
-| Render data layout                      | `apps/rust-api/crates/sim/contract` → `packages/contract`   |
-| Wire protocol, prediction, state sync   | `apps/rust-api/crates/sim/netcode`                          |
-| WASM exports, culling, snapshot writing | `apps/rust-api/crates/bins/wasm`, `packages/sim-wasm`       |
-| Rooms, shards, sockets, tickets         | `apps/rust-api/crates/game`                                 |
-| REST API, matchmaking, auth             | `apps/rust-api/crates/modules`                              |
-| Worker, tiers, clock, input, net client | `packages/engine`                                           |
-| 2D and 3D drawing                       | `packages/renderer-pixi`, `packages/renderer-three`         |
-| Storage, lifecycle, device, shells      | `packages/platform` (`docs/specs/multiplatform.md`)         |
-| iOS and Android apps (Capacitor)        | `apps/mobile` ([README](apps/mobile/README.md))             |
-| Boot, camera, HUD, lobby                | `apps/web/src`                                              |
-| Tauri 2 shell, its platform adapter     | `apps/desktop` ([README](apps/desktop/README.md))           |
-| Agent debug API, `pnpm debug`           | `apps/web/src/features/agent-debug` ([docs](docs/debug.md)) |
+| Task                                    | Where                                                                    |
+| --------------------------------------- | ------------------------------------------------------------------------ |
+| Game rules, state, physics, bots        | `apps/rust-api/crates/sim/world`                                         |
+| Render data layout                      | `apps/rust-api/crates/sim/contract` → `packages/contract`                |
+| Wire protocol, prediction, state sync   | `apps/rust-api/crates/sim/netcode`                                       |
+| WASM exports, culling, snapshot writing | `apps/rust-api/crates/bins/wasm`, `packages/sim-wasm`                    |
+| Rooms, shards, sockets, tickets         | `apps/rust-api/crates/game`                                              |
+| REST API, matchmaking, auth             | `apps/rust-api/crates/modules`                                           |
+| Worker, tiers, clock, input, net client | `packages/engine`                                                        |
+| 2D and 3D drawing                       | `packages/renderer-pixi`, `packages/renderer-three`                      |
+| Storage, lifecycle, device, shells      | `packages/platform` (`docs/specs/multiplatform.md`)                      |
+| iOS and Android apps (Capacitor)        | `apps/mobile` ([README](apps/mobile/README.md))                          |
+| Boot, camera, HUD, lobby                | `apps/web/src`                                                           |
+| Tauri 2 shell, its platform adapter     | `apps/desktop` ([README](apps/desktop/README.md))                        |
+| Agent debug API, `pnpm debug`           | `apps/web/src/features/agent-debug` ([docs](docs/debug.md))              |
+| Game server `/debug/*` (`agent-debug`)  | `apps/rust-api/crates/game/host/src/admin.rs`, `game/app/src/observe.rs` |
 
 More rules: [apps/rust-api/CLAUDE.md](apps/rust-api/CLAUDE.md), [packages/engine/CLAUDE.md](packages/engine/CLAUDE.md).
 
@@ -90,6 +91,7 @@ The API name and the game name can differ (`duel-dev` is `duel` on the server).
 - `docker-compose.prod.yml` and `docker-compose.prod-shared.yml` must stay in step. A new variable also goes in
   `.env.prod.example`.
 - To see what the client does, use `pnpm debug snapshot` against the dev server ([docs/debug.md](docs/debug.md)).
+  Online: `pnpm debug game`, then `pnpm debug snapshot --game=` also saves the game node's rooms and logs.
   `VITE_AGENT_DEBUG` is for local builds only; never set it on a deployed one.
 - `AUTH_EMAIL_BYPASS` is a **temporary** sign-in without proof of identity. Do not build on it or turn it on by
   default; it is removed before real users (`docs/decisions.md`).

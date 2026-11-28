@@ -12,8 +12,16 @@
   wrapper as the caller of every log line in dev builds; the stack in the message is unchanged.
 - **Input goes through `ActionState`** (move, aim direction, fire), the same path as the touch sticks, so it works
   in every tier and online.
-- Client only for now. The server half (a trace id from the page to the API and the game server, a log ring and
-  `/debug` routes behind a Cargo feature, refused with `APP_ENV=production`) comes next.
+- **The game server half is a Cargo feature** (`agent-debug` on `rb_game_app`, forwarded by `rb_bin_game`), so the
+  production image (`game.Dockerfile` builds without it) has no ring and no `/debug` routes, and a feature build
+  refuses `GAME_ENV=production`. The routes sit on the existing admin port, which is bound to loopback or the
+  internal network, not on the public ws port. The host crate only knows a `DebugLogs` trait; the ring is a
+  `tracing` layer in `rb_infra_observability`. It allocates per log event, which is fine: only the io and side
+  runtimes log, never a shard thread.
+- **Match ids are logged as hex** (`Display` of `MatchId`, the uuid without dashes) instead of a byte array, so an
+  agent can grep or `q=` for the id the page has.
+- `pnpm debug game` serves on 7100/7102, not 7000: macOS's AirPlay receiver holds 7000.
+- Not built yet: a trace id from the page through the API (needs the API's log ring too).
 
 ## `apps/desktop`: CSP, exact pins, Rust toolchain
 

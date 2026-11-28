@@ -49,6 +49,17 @@ impl RoomRouter {
         live.get(&id).is_some_and(|c| c.initialized())
     }
 
+    /// The matches with a room here, and their shard (agent debug `/debug/rooms`).
+    pub fn live(&self) -> Vec<(MatchId, u16)> {
+        let live = self.live.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut out: Vec<_> = live
+            .iter()
+            .filter_map(|(id, c)| c.get().map(|r| (*id, r.shard)))
+            .collect();
+        out.sort_unstable();
+        out
+    }
+
     /// A failed creation leaves an empty cell: drop it so the map does not grow.
     pub fn forget_uninit(&self, id: MatchId) {
         let mut live = self.live.lock().unwrap_or_else(PoisonError::into_inner);

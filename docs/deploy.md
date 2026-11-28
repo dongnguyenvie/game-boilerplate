@@ -34,6 +34,9 @@ are two hops: configure Traefik's `forwardedHeaders.trustedIPs` with Cloudflare'
 
 The compose file publishes no host ports. Do not add a domain for the admin port.
 
+The image builds `rb_bin_game` without the `agent-debug` feature, so its admin port has no `/debug/*` routes. Do
+not add the feature to a deployed build: such a binary refuses `GAME_ENV=production` ([debug.md](debug.md)).
+
 ## Health endpoints
 
 | URL | Means | Used by |

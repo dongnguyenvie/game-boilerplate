@@ -176,7 +176,9 @@ async function boot(canvas: HTMLCanvasElement, hudRoot: HTMLElement, online?: On
   const observer = new ResizeObserver(() => resize());
   if (fatal) return booted;
   if (cfg.renderer.debug) exposeProbe(engine, stats, me, () => lastCtx);
-  void agentChunk?.then((m) => m.attach({ engine: started, me, stats, ctx: () => lastCtx }));
+  void agentChunk?.then((m) =>
+    m.attach({ engine: started, me, matchId: online?.matchId ?? null, stats, ctx: () => lastCtx }),
+  );
 
   controls = attachControls(canvas, engine.input.state, location.search, (on) => hud.setTouch(on));
   const resize = (): void => {

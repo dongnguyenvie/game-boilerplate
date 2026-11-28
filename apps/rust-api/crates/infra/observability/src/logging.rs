@@ -1,6 +1,8 @@
 //! Logs: `tracing-subscriber` to stdout (JSON handler at `LOG_LEVEL`).
 
 use tracing_subscriber::EnvFilter;
+
+use crate::log_ring::LogRing;
 use tracing_subscriber::fmt;
 use tracing_subscriber::layer::SubscriberExt as _;
 use tracing_subscriber::util::SubscriberInitExt as _;
@@ -20,6 +22,8 @@ pub struct LogOptions {
     /// `debug`, `info`, `warn` or `error`; anything else is `info`.
     pub level: String,
     pub format: LogFormat,
+    /// Also keep the events in this ring (agent debug builds only, `docs/debug.md`).
+    pub ring: Option<LogRing>,
 }
 
 impl LogOptions {
@@ -32,6 +36,7 @@ impl LogOptions {
             } else {
                 LogFormat::Pretty
             },
+            ring: None,
         }
     }
 }
@@ -50,7 +55,9 @@ fn level_directive(level: &str) -> &'static str {
 pub fn init_logging(o: &LogOptions) -> Result<(), String> {
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new(level_directive(&o.level)));
-    let registry = tracing_subscriber::registry().with(filter);
+    let registry = tracing_subscriber::registry()
+        .with(filter)
+        .with(o.ring.as_ref().map(LogRing::layer));
     match o.format {
         LogFormat::Json => registry
             .with(

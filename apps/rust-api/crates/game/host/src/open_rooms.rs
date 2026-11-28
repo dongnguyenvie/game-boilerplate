@@ -70,7 +70,7 @@ async fn write(h: &HostState, id: MatchId) {
         .open_room(&id, room.as_ref(), ttl)
         .await
     {
-        tracing::warn!(error = %e, match_id = ?id.0, "open room seats not published");
+        tracing::warn!(error = %e, match_id = %id, "open room seats not published");
     }
 }
 

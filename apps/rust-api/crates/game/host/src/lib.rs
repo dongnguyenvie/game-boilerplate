@@ -25,6 +25,7 @@ use rb_game_net::{NetError, SessionConfig, WsConfig, WsListener};
 use rb_game_room::{ModeSpec, RoomDefaults};
 use rb_game_shard::{MetricsPipe, ShardConfig, ShardCtl, ShardMetrics, TickClock, spawn_shard};
 
+pub use admin::DebugLogs;
 pub use admission::HostAdmission;
 pub use drain::Draining;
 pub use metrics::HostMetrics;
@@ -50,6 +51,8 @@ pub struct HostConfig {
     pub modes: &'static [ModeSpec],
     pub room_defaults: RoomDefaults,
     pub drain_grace: Duration,
+    /// Turns on `/debug/logs` and `/debug/rooms` on the admin port (`docs/debug.md`).
+    pub debug: Option<Arc<dyn DebugLogs>>,
 }
 
 pub struct Runtimes {
@@ -137,6 +140,7 @@ pub async fn run(
         side: rt.side.clone(),
         directory_ok: AtomicBool::new(false),
         open_rooms,
+        debug: cfg.debug,
     });
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
 

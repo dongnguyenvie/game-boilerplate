@@ -7,6 +7,11 @@ publish = false
 [lints]
 workspace = true
 
+[features]
+# Agent debug: an in-memory log ring and `/debug/*` on the admin port (`docs/debug.md`). Refused with
+# GAME_ENV=production.
+agent-debug = []
+
 [dependencies]
 rb_sim_netcode = { path = "../../sim/netcode" }
 rb_sim_world = { path = "../../sim/world" }
