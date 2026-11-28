@@ -80,20 +80,20 @@ Crates in `apps/rust-api/crates` are named `rb_<group>_<folder>` (`modules` → 
 
 ## Quick start
 
-You need Node (version in `.nvmrc`), the pnpm version in `package.json` → `packageManager`, Rust stable, the
-`wasm32-unknown-unknown` target and the `wasm-bindgen` CLI at the version the workspace pins:
+You need Node (version in `.nvmrc`), the pnpm version in `package.json` → `packageManager`, `rustup` and the
+`wasm-bindgen` CLI at the version the workspace pins. `apps/rust-api/rust-toolchain.toml` pins Rust 1.99.1 with the
+`wasm32-unknown-unknown` target, and `rustup` installs both on the first `cargo` call there:
 
 ```sh
 nvm use
-rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version =0.2.130 --locked
 pnpm install
 pnpm generate                  # TypeScript render contract + WASM sim (both gitignored)
 pnpm --filter web dev          # http://localhost:5173, single-player
 ```
 
-Deploy builds pin Rust 1.99.1 because a newer stable did not compile a dependency
-([why](docs/decisions.md)). If you hit that, set `RUSTUP_TOOLCHAIN=1.99.1`.
+Rust is pinned because a newer stable did not compile a dependency ([why](docs/decisions.md)). `apps/desktop`
+has its own Cargo workspace and builds on the default toolchain.
 
 ### Local online stack
 

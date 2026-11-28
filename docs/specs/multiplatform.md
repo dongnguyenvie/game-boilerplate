@@ -65,6 +65,9 @@ tier B ([README](../../apps/mobile/README.md)).
 
 ### What stays on the DOM
 
+- No game code reads `platform.lifecycle` yet: `apps/web` uses `storage` and `device`. The adapters' lifecycle is
+  in place for code that needs it (saving on pause, for one). The Tauri adapter also counts a window without focus
+  as not visible, so code that pauses on it must not do so in an online match, where the server keeps running.
 - `packages/engine` listens to `visibilitychange`, window `blur` and input events itself: it pauses the sim and
   releases the sticks in any web view. A shell whose pause signal differs needs an engine change first.
 - CSS keeps using `env(safe-area-inset-*)`; `safeAreaInsets()` is for code that needs numbers.

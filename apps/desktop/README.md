@@ -89,6 +89,10 @@ it was copied from another machine.
 
 ## What differs from the browser
 
+- **CSP**: `tauri.conf.json` allows scripts, styles, workers and images from the app only, and network calls to
+  any `https:` / `wss:` host plus `localhost` and `127.0.0.1` over plain `http` / `ws`. A build that talks to a
+  server over plain `http` elsewhere must add it to `connect-src`. `'unsafe-eval'` is there for PixiJS
+  ([why](../../docs/decisions.md)).
 - **Storage** is `platform.json` in the app's config directory (`store` plugin), one JSON file per key set.
   A write the store refuses is kept in memory for the run, like a browser that refuses site data.
 - **Lifecycle**: the page is not visible while the window has no focus or is being closed, besides the

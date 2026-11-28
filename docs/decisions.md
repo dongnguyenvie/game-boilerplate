@@ -1,5 +1,31 @@
 # Decisions
 
+## `apps/desktop`: CSP, exact pins, Rust toolchain
+
+- **The desktop shell sets a CSP** (`tauri.conf.json`; it was `null`). Scripts, styles, workers and images load
+  only from the app itself (`blob:` for workers and images, `data:` for images), so a page that ends up running
+  injected markup still cannot pull in remote code. It allows less than a browser tab of the same build would.
+  - `'unsafe-eval'` stays in `script-src`: PixiJS 8 generates its uniform upload code with `new Function` and
+    throws without it. `pixi.js/unsafe-eval` would replace that code in the 2D renderer's per-frame path, and its
+    cost has not been measured. `'wasm-unsafe-eval'` is for the sim.
+  - `connect-src` allows any `https:` and `wss:` host and plain `http`/`ws` on `localhost` and `127.0.0.1`. The
+    API comes from `VITE_API_URL` (or port 7001 on the page's host) and the game server from the match ticket's
+    `serverUrl`, so neither is known when the shell is built. A deploy that wants one host lists it there.
+  - `dangerousDisableAssetCspModification: ["style-src"]`: Tauri would otherwise add a nonce to `style-src` for
+    `index.html`'s inline `<style>`, which turns `'unsafe-inline'` off, and the HUD sets inline styles.
+  - `devCsp` is the same policy: the dev server's HMR socket (`ws://127.0.0.1:1420`) is already in `connect-src`.
+- **`src-tauri` pins each dependency exactly** (`=x.y.z`, the versions its `Cargo.lock` held), as the rest of the
+  repository does, and no longer lists `serde` / `serde_json`, which its code did not use. The version comes from
+  `apps/desktop/package.json`.
+- **`apps/rust-api/rust-toolchain.toml` pins Rust 1.99.1** with the `wasm32-unknown-unknown` target, the version
+  the Dockerfiles and `scripts/build-pages.sh` already pinned. With `channel = "stable"`, a fresh checkout on the
+  newest stable failed `pnpm check` (clippy) until `RUSTUP_TOOLCHAIN` was set by hand. `src-tauri` is outside that
+  directory and keeps the default toolchain.
+- **Correction:** the entry below says a window without focus pauses the game. No game code reads
+  `platform.lifecycle` yet: the engine pauses on its own `visibilitychange` listener, which a window that only lost
+  focus does not fire. The adapter's focus rule applies once code reads it, and an online match must not pause on
+  it ([spec](specs/multiplatform.md#what-stays-on-the-dom)).
+
 ## `apps/desktop`: Tauri 2 around the web build
 
 - **The shell serves the web app's own production build** (`apps/web/dist`) and adds one file to it: the adapter's

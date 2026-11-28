@@ -5,7 +5,8 @@
 
 # The builder and the runtime are the same Debian release: a newer builder glibc would not load.
 # Pinned: apalis-redis 0.7.4 does not compile on the newest stable (never-type fallback), and
-# RUSTUP_TOOLCHAIN keeps `channel = "stable"` of rust-toolchain.toml from downloading it.
+# the same version as rust-toolchain.toml; RUSTUP_TOOLCHAIN uses the image's toolchain without
+# installing that file's components and target on top.
 ARG RUST_VERSION=1.99.1
 FROM rust:${RUST_VERSION}-slim-trixie AS chef
 ENV RUSTUP_TOOLCHAIN=${RUST_VERSION}

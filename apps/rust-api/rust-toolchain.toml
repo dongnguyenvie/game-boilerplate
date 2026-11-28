@@ -1,3 +1,5 @@
 [toolchain]
-channel = "stable"
+# The same pin as the Dockerfiles and scripts/build-pages.sh; docs/decisions.md says when to raise it.
+channel = "1.99.1"
 components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
