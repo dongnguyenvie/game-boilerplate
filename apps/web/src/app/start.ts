@@ -30,10 +30,21 @@ const TAU = Math.PI * 2;
 /** World units from the player to the aim point of a stick direction (only the angle matters). */
 const AIM_REACH = 8;
 
+/** The agent debug API (docs/debug.md): dev builds and VITE_AGENT_DEBUG=1 only. Vite replaces both values at
+ *  build time, so a production bundle drops the import and the module with it. */
+const AGENT_DEBUG = import.meta.env.DEV || import.meta.env.VITE_AGENT_DEBUG === '1';
+type AgentDebug = typeof import('../features/agent-debug/agent-debug');
+const agentChunk: Promise<AgentDebug> | null = AGENT_DEBUG ? import('../features/agent-debug/agent-debug') : null;
+let agent: AgentDebug | null = null;
+
 export function start(canvas: HTMLCanvasElement | null, hudRoot: HTMLElement | null): void {
   if (!canvas) throw new Error('missing #game canvas');
   if (!hudRoot) throw new Error('missing #hud root');
   canvas.dataset.isolated = String(globalThis.crossOriginIsolated);
+  void agentChunk?.then((m) => {
+    m.install();
+    agent = m;
+  });
   const online = new URLSearchParams(location.search).has('online');
   if (online) warmUp(location.search);
   const run = online
@@ -67,7 +78,14 @@ async function boot(canvas: HTMLCanvasElement, hudRoot: HTMLElement, online?: On
   const touch = startsInTouch(location.search);
   const base = readConfig(location.search, touch);
   const cfg: AppConfig = online ? { ...base, sim: online.sim, localPlayer: online.localPlayer } : base;
-  const onNet: NetListener | undefined = online?.onNet;
+  const appNet: NetListener | undefined = online?.onNet;
+  const onNet: NetListener | undefined =
+    appNet && agentChunk
+      ? (info) => {
+          agent?.onNet(info);
+          appNet(info);
+        }
+      : appNet;
   // Not awaited here: the engine starts the sim while this chunk downloads.
   const rendererChunk = loadRenderer(location.search, touch);
   let renderer!: RendererAdapter;
@@ -88,6 +106,7 @@ async function boot(canvas: HTMLCanvasElement, hudRoot: HTMLElement, online?: On
 
   const onFatal = (err: EngineFatal): void => {
     fatal = true;
+    agent?.onFatal(err);
     engine?.stop();
     showFatal(err);
   };
@@ -157,6 +176,7 @@ async function boot(canvas: HTMLCanvasElement, hudRoot: HTMLElement, online?: On
   const observer = new ResizeObserver(() => resize());
   if (fatal) return booted;
   if (cfg.renderer.debug) exposeProbe(engine, stats, me, () => lastCtx);
+  void agentChunk?.then((m) => m.attach({ engine: started, me, stats, ctx: () => lastCtx }));
 
   controls = attachControls(canvas, engine.input.state, location.search, (on) => hud.setTouch(on));
   const resize = (): void => {

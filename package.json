@@ -13,6 +13,7 @@
     "lint:names": "ls-lint",
     "check:strip": "node scripts/check-strip.mjs",
     "gen": "node scripts/gen/gen.mjs",
+    "debug": "node apps/web/scripts/agent-debug.mjs",
     "generate": "pnpm generate:contract && pnpm --filter rust-api build:wasm",
     "generate:contract": "cargo run -q --manifest-path apps/rust-api/Cargo.toml -p rb_bin_contract_gen -- --out-ts packages/contract/src/gen --fingerprint apps/rust-api/crates/sim/contract/contract.fingerprint",
     "gates:game": "node scripts/check.mjs --scope rust && pnpm generate:contract --check && cargo build --manifest-path apps/rust-api/Cargo.toml --workspace && cargo check --manifest-path apps/rust-api/Cargo.toml --target wasm32-unknown-unknown -p rb_sim_math -p rb_sim_rng -p rb_sim_contract -p rb_sim_world -p rb_sim_netcode -p rb_bin_wasm && pnpm test:game && pnpm --filter rust-api build:wasm && node scripts/check-wasm-hash.mjs && node scripts/bench-gate.mjs",
