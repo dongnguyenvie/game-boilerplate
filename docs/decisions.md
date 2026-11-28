@@ -1,5 +1,26 @@
 # Decisions
 
+## Checks and conventions (README and check review)
+
+- **`apps/desktop/src-tauri` now has a `rust-toolchain.toml` with the same Rust pin** as `apps/rust-api`, and
+  edition 2024 like the rest of the Rust code. This reverses the entry below that left it on the default toolchain:
+  the newest stable (1.100) had a clippy lint (`useless_conversion` in `src/lib.rs`) that the pin did not, and
+  nothing ran clippy there. A raise of the pin changes both files.
+- **`pnpm check` runs the checks it had left out:** fmt and clippy of `src-tauri` (`fmt-desktop`,
+  `clippy-desktop`), clippy of `rb_bin_game` with `agent-debug` (until now a step to remember), `tsc` of
+  `apps/web/e2e`, and the rust-api Node tools `check:migrations`, `check:schema-names` and `check:user-data`.
+  `tsconfig.parity.json` stays in `gates:web`: it needs the wasm build. A warm run of all 24 steps took 9.8 s (M4).
+- **`check:migrations` compared with `origin/master`,** a branch this repository does not have, so the check for
+  an edited published migration always skipped with a warning. It now uses `origin/main`, or
+  `MIGRATIONS_BASE_REF` (a fork sets `upstream/main`).
+- **npm versions: what ships is pinned exactly, tools take `^`.** The renderers and Capacitor already did this.
+  The desktop shell had `^` on `@tauri-apps/api` and `@tauri-apps/plugin-store`, which must match the Rust crates
+  (`tauri-plugin-store =2.5.1`); they and `@tauri-apps/cli` are now exact. Every `vite` specifier is `^7.3.8`,
+  the version the lock file already held.
+- **The Capacitor template's Android tests are removed.** `ExampleInstrumentedTest` asserted the package name
+  `com.getcapacitor.app`, not the app's, so it failed on any device; `ExampleUnitTest` tested `2 + 2`. The
+  Gradle test dependencies stay for a game's own tests.
+
 ## Agent debug API (`window.__agent`, `pnpm debug`)
 
 - **Gated at build time, not at run time.** The module is in dev builds and in builds with `VITE_AGENT_DEBUG=1`,

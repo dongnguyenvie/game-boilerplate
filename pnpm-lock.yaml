@@ -47,14 +47,14 @@ importers:
         specifier: workspace:*
         version: link:../../packages/platform
       '@tauri-apps/api':
-        specifier: ^2.12.5
+        specifier: 2.12.5
         version: 2.12.5
       '@tauri-apps/plugin-store':
-        specifier: ^2.5.1
+        specifier: 2.5.1
         version: 2.5.1
     devDependencies:
       '@tauri-apps/cli':
-        specifier: ^2.12.6
+        specifier: 2.12.6
         version: 2.12.6
       '@types/node':
         specifier: ^24.19.4
@@ -63,7 +63,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
       vite:
-        specifier: ^7.2.4
+        specifier: ^7.3.8
         version: 7.3.8(@types/node@24.19.4)(yaml@2.9.1)
 
   apps/mobile:
@@ -140,7 +140,7 @@ importers:
         specifier: ^5.9.3
         version: 5.9.3
       vite:
-        specifier: ^7.2.4
+        specifier: ^7.3.8
         version: 7.3.8(@types/node@24.19.4)(yaml@2.9.1)
 
   packages/contract:

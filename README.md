@@ -31,15 +31,18 @@ that the server has to enable.
 
 ```mermaid
 flowchart LR
-  subgraph Browser
-    Web["apps/web: input, camera, HUD"] --> Engine["@repo/engine"]
-    Engine <--> Worker["worker: sim in WASM"]
+  subgraph Client["Browser, or the mobile and desktop shells"]
+    Web["apps/web: boot, camera, HUD, lobby"] --> Engine["@repo/engine: clock, input, frames"]
+    Web --> Platform["@repo/platform: storage, lifecycle, device"]
+    Engine <--> Runner["sim runner: WASM sim + net client (a worker; tier D on the main thread)"]
     Engine --> Renderer["renderer-pixi or renderer-three"]
   end
   Web -- REST --> API["rb_bin_api"]
-  Worker -- "WebSocket /play" --> Game["rb_bin_game: shards and rooms, native sim"]
+  Runner -- "WebSocket /play" --> Game["rb_bin_game: shards and rooms, native sim"]
   API --> PG[(Postgres)]
   API --> Redis[(Redis)]
+  Worker["rb_bin_worker (DEPLOY_MODE=cluster)"] --> PG
+  Worker --> Redis
   Game --> Redis
 ```
 
@@ -47,6 +50,12 @@ flowchart LR
 - `rb_sim_contract` defines the render data layout. `@repo/contract` reads it through TypeScript generated from Rust.
 - The API does matchmaking and signs a join ticket. The ticket names the game server, which verifies it. Redis holds
   the game server directory.
+- With `DEPLOY_MODE=single` (the default) `rb_bin_api` also runs the queue workers, the events relay and the
+  schedules. `DEPLOY_MODE=cluster` moves them to `rb_bin_worker`.
+- `apps/mobile` (Capacitor) and `apps/desktop` (Tauri 2) load the same web build. Native behaviour is behind
+  `@repo/platform` ([spec](docs/specs/multiplatform.md)).
+- In dev builds, `window.__agent` and `pnpm debug` give coding agents the client's state and logs, and a game node
+  built with `agent-debug` serves `/debug/*` ([docs/debug.md](docs/debug.md)). Production builds have neither.
 
 Details: [client spec](docs/specs/client.md), [server spec](docs/specs/server.md). The original design,
 [docs/web-game-boilerplate.md](docs/web-game-boilerplate.md) (Vietnamese), is read together with
@@ -54,29 +63,31 @@ Details: [client spec](docs/specs/client.md), [server spec](docs/specs/server.md
 
 ## Repository layout
 
-| Path                                                | Contents                                                                                           |
-| --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `apps/web`                                          | Vite client: boot, controls, HUD, online lobby, Playwright tests (`e2e/`)                          |
-| `apps/mobile`                                       | Capacitor iOS and Android apps around the web build ([README](apps/mobile/README.md))              |
-| `apps/rust-api`                                     | the Cargo workspace ([README](apps/rust-api/README.md)), SQL migrations, Dockerfiles, fuzz targets |
-| `apps/desktop`                                      | Tauri 2 shell around the web client ([README](apps/desktop/README.md))                             |
-| `packages/renderer-pixi`, `packages/renderer-three` | the 2D and 3D renderers                                                                            |
-| `packages/contract`                                 | render contract views over the generated layout                                                    |
-| `packages/sim-wasm`                                 | TypeScript wrapper of the WASM sim (`pkg/` is generated)                                           |
-| `packages/platform`                                 | storage, lifecycle and device behind one interface, for web and native shells                      |
-| `scripts`                                           | `pnpm check`, code generators, WASM build, benches, Cloudflare Pages build                         |
-| `patches`                                           | the pinned three.js patch                                                                          |
+| Path                                                | Contents                                                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `apps/web`                                          | Vite client: boot, controls, HUD, online lobby, Playwright tests (`e2e/`), `pnpm debug` (`scripts/`) |
+| `apps/mobile`                                       | Capacitor iOS and Android apps around the web build ([README](apps/mobile/README.md))                |
+| `apps/rust-api`                                     | the Cargo workspace ([README](apps/rust-api/README.md)), SQL migrations, Dockerfiles, fuzz targets   |
+| `apps/desktop`                                      | Tauri 2 shell around the web client ([README](apps/desktop/README.md))                               |
+| `packages/engine`                                   | the client engine: tiers, worker host, sim clock, input, net client, frame rings                     |
+| `packages/renderer-pixi`, `packages/renderer-three` | the 2D and 3D renderers                                                                              |
+| `packages/contract`                                 | render contract views over the generated layout                                                      |
+| `packages/sim-wasm`                                 | TypeScript wrapper of the WASM sim (`pkg/` is generated)                                             |
+| `packages/platform`                                 | storage, lifecycle and device behind one interface, for web and native shells                        |
+| `scripts`                                           | `pnpm check`, code generators, WASM build, benches, Cloudflare Pages build                           |
+| `patches`                                           | the pinned three.js patch                                                                            |
 
 Crates in `apps/rust-api/crates` are named `rb_<group>_<folder>` (`modules` → `rb_mod_*`, `bins` → `rb_bin_*`;
 `app` is `rb_app`).
 
-| Group             | Contents                                                              |
-| ----------------- | --------------------------------------------------------------------- |
-| `sim`             | contract (and derive), math, rng, world, netcode                      |
-| `game`            | game server: ticket, room, shard, net, host, app                      |
-| `bins`            | api, worker, cli, game, wasm, contract_gen, loadbot                   |
-| `modules`         | auth, users, admin, appconfig, matchmaking, and their `*_port` crates |
-| `kernel`, `infra` | shared API foundations and adapters                                   |
+| Group             | Contents                                                                    |
+| ----------------- | --------------------------------------------------------------------------- |
+| `sim`             | contract (and derive), math, rng, world, netcode                            |
+| `game`            | game server: ticket, room, shard, net, host, app                            |
+| `bins`            | api, worker, cli, game, wasm, contract_gen, loadbot                         |
+| `modules`         | auth, users, admin, appconfig, matchmaking, and their `*_port` crates       |
+| `kernel`, `infra` | shared API foundations and adapters                                         |
+| `app`             | `rb_app`: the API's composition, shared by `rb_bin_api` and `rb_bin_worker` |
 
 ## Quick start
 
@@ -92,8 +103,8 @@ pnpm generate                  # TypeScript render contract + WASM sim (both git
 pnpm --filter web dev          # http://localhost:5173, single-player
 ```
 
-Rust is pinned because a newer stable did not compile a dependency ([why](docs/decisions.md)). `apps/desktop`
-has its own Cargo workspace and builds on the default toolchain.
+Rust is pinned because a newer stable did not compile a dependency ([why](docs/decisions.md)).
+`apps/desktop/src-tauri` is a Cargo workspace of its own, with the same pin in its own `rust-toolchain.toml`.
 
 ### Local online stack
 
@@ -123,6 +134,9 @@ cargo run -p rb_bin_cli -- seed && cargo run -p rb_bin_api
 cargo run -p rb_bin_game
 ```
 
+On macOS the AirPlay Receiver listens on port 7000. Turn it off (System Settings → General → AirDrop & Handoff), or
+move the game server with `GAME_BIND=0.0.0.0:7100 GAME_PUBLIC_URL=ws://localhost:7100/play`.
+
 Then run `pnpm --filter web dev` in a third terminal and open <http://localhost:5173/?online>. A dev build also has
 a **Dev duel** button (two players, no bots). `bash scripts/test-stack.sh down` removes the containers.
 
@@ -148,9 +162,11 @@ Run from the repository root.
 | `pnpm debug game`                 | a local game node with `/debug/logs` and `/debug/rooms` (no Redis); `pnpm debug snapshot --game=` plays on it and reads them back                          |
 | `pnpm gates:web`                  | web checks, wasm parity, platform tests, web build                                                                                                         |
 
-Tests, benches and load tools are not part of `pnpm check`. [docs/performance.md](docs/performance.md) says how to
-run the benches, the Playwright suites (`test:e2e`, `test:perf`, `test:online` in `apps/web`) and the load bot
-(`rb_bin_loadbot --help`). Fuzz targets run locally ([README](apps/rust-api/fuzz/README.md)).
+`pnpm check --list` names every step; it also covers the desktop shell's Rust, the `agent-debug` build and the
+rust-api `check:*` tools. Tests, benches and load tools are not part of `pnpm check`.
+[docs/performance.md](docs/performance.md) says how to run the benches, the Playwright suites (`test:e2e`,
+`test:perf`, `test:online` in `apps/web`) and the load bot (`rb_bin_loadbot --help`). Fuzz targets run locally
+([README](apps/rust-api/fuzz/README.md)).
 
 ## Start a new game from this
 

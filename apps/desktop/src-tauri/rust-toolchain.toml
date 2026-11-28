@@ -1,0 +1,4 @@
+[toolchain]
+# The same pin as apps/rust-api/rust-toolchain.toml (docs/decisions.md says when to raise it).
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]

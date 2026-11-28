@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const rustDir = join(root, 'apps/rust-api');
+// The Tauri shell: a Cargo workspace of its own (its own lock file and toolchain pin).
+const desktopDir = join(root, 'apps/desktop/src-tauri');
 const WASM = 'wasm32-unknown-unknown';
 // Crate folders (under apps/rust-api/crates) whose crates are linted for wasm32 too (§3.3).
 const WASM_GROUPS = ['sim/', 'bins/wasm'];
@@ -54,14 +56,19 @@ const parsers = {
     );
     return files.length ? [...new Set(files)] : fallback(out);
   },
-  // `--message-format short`: `path:line:col: error: message`.
-  clippy: (out) => {
+  // `--message-format short`: `path:line:col: error: message`, the path relative to the workspace.
+  clippy: (out, cwd = rustDir) => {
     const hits = lines(out)
       .filter((l) => /^[^\s].*:\d+:\d+: (error|warning)/.test(l))
-      .map((l) => l.replace(/^(.+?):(\d+):\d+: /, (_, f, n) => `apps/rust-api/${f}:${n}  `));
+      .map((l) => l.replace(/^(.+?):(\d+):\d+: /, (_, f, n) => `${rel(join(cwd, f))}:${n}  `));
     if (hits.length) return [...new Set(hits)];
     const errs = lines(out).filter((l) => /^error/.test(l));
     return errs.length ? errs : fallback(out);
+  },
+  // The rust-api tools print `<name>: <problem>` lines, then `<name>: N problem(s)`.
+  tool: (out) => {
+    const hits = lines(out).filter((l) => /^check:[\w-]+: /.test(l) && !/: \d+ problem\(s\)$|: warning: /.test(l));
+    return hits.length ? hits : fallback(out);
   },
   structure: (out) => {
     const hits = lines(out).filter((l) => l.startsWith('  ✗ '));
@@ -110,7 +117,8 @@ const cargoMeta = async () => {
   return JSON.parse(r.out.slice(r.out.indexOf('{')));
 };
 
-// TypeScript packages: every apps/* and packages/* with a tsconfig.json.
+// TypeScript projects: every apps/* and packages/* with a tsconfig.json, and its e2e/ folder when that
+// has one of its own (the Playwright suites, outside the package's tsconfig).
 function tsPackages() {
   const out = [];
   for (const group of ['apps', 'packages']) {
@@ -118,10 +126,14 @@ function tsPackages() {
     if (!existsSync(dir)) continue;
     for (const name of readdirSync(dir)) {
       if (existsSync(join(dir, name, 'tsconfig.json'))) out.push(join(dir, name));
+      if (existsSync(join(dir, name, 'e2e/tsconfig.json'))) out.push(join(dir, name, 'e2e'));
     }
   }
   return out;
 }
+
+// The rust-api checks written in Node (package.json `check:*` there).
+const RUST_TOOLS = ['migrations', 'schema-names', 'user-data'];
 
 async function steps() {
   const meta = await cargoMeta();
@@ -142,7 +154,39 @@ async function steps() {
       args: ['clippy', '--workspace', '--all-targets', '--message-format', 'short', '--', '-D', 'warnings'],
       cwd: rustDir,
     },
+    // The game server with `/debug/*` compiled in (docs/debug.md); the workspace clippy above has no features.
+    {
+      name: 'clippy-agent-debug',
+      parse: parsers.clippy,
+      cmd: 'cargo',
+      args: [
+        'clippy',
+        '-p',
+        'rb_bin_game',
+        '--all-targets',
+        '--features',
+        'rb_bin_game/agent-debug',
+        '--message-format',
+        'short',
+        '--',
+        '-D',
+        'warnings',
+      ],
+      cwd: rustDir,
+    },
   ];
+  if (existsSync(join(desktopDir, 'Cargo.toml'))) {
+    rust.push(
+      { name: 'fmt-desktop', parse: parsers.fmt, cmd: 'cargo', args: ['fmt', '--all', '--check'], cwd: desktopDir },
+      {
+        name: 'clippy-desktop',
+        parse: (out) => parsers.clippy(out, desktopDir),
+        cmd: 'cargo',
+        args: ['clippy', '--all-targets', '--message-format', 'short', '--', '-D', 'warnings'],
+        cwd: desktopDir,
+      },
+    );
+  }
   if (wasmCrates.length) {
     rust.push({
       name: 'clippy-wasm32',
@@ -198,6 +242,14 @@ async function steps() {
       args: [join(rustDir, 'tools/check_structure/check-structure.mjs')],
       cwd: rustDir,
     },
+    ...RUST_TOOLS.map((t) => ({
+      name: `check:${t}`,
+      scope: 'rust',
+      parse: parsers.tool,
+      cmd: process.execPath,
+      args: [join(rustDir, `tools/check_${t.replace(/-/g, '_')}/check-${t}.mjs`)],
+      cwd: rustDir,
+    })),
     { name: 'ls-lint', scope: 'web', parse: parsers.lslint, cmd: bin('ls-lint'), args: [] },
     {
       name: 'prettier',

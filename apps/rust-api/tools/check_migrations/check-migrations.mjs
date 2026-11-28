@@ -5,15 +5,16 @@
 //     by `_`), the baseline is <timestamp>_baseline.sql and sorts first; no folder, no sqlx
 //     `.up.sql` / `.down.sql` pair and no goose marker (migrations run forward only);
 //   - no two files share a timestamp (the sqlx version);
-//   - a migration already on origin/master is not edited, renamed or deleted (git diff against
-//     origin/master; skipped with a warning when git or the remote ref is unavailable).
+//   - a migration already on origin/main is not edited, renamed or deleted (git diff against
+//     origin/main, or MIGRATIONS_BASE_REF such as upstream/main in a fork; skipped with a warning
+//     when git or the ref is unavailable).
 import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const NAME = 'check:migrations';
-const BASE_REF = 'origin/master';
+const BASE_REF = process.env.MIGRATIONS_BASE_REF || 'origin/main';
 const MIGRATIONS = 'apps/rust-api/migrations';
 const FILE = /^(\d{14})_([a-z0-9]+(?:_[a-z0-9]+)*)\.sql$/;
 
@@ -87,7 +88,7 @@ function git(...args) {
   return spawnSync('git', ['-C', root, ...args], { encoding: 'utf8' });
 }
 
-/** Fails on a change to a migration file that already exists on origin/master. */
+/** Fails on a change to a migration file that already exists on the base ref. */
 function checkPublished() {
   if (git('rev-parse', '--verify', '--quiet', BASE_REF).status !== 0) {
     warn(`${BASE_REF} not found: skipped the check for edited published migrations`);
