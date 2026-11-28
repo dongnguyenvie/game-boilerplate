@@ -14,13 +14,16 @@ Instructions for coding agents. [README.md](README.md) has setup, the local onli
 | REST API, matchmaking, auth             | `apps/rust-api/crates/modules`                            |
 | Worker, tiers, clock, input, net client | `packages/engine`                                         |
 | 2D and 3D drawing                       | `packages/renderer-pixi`, `packages/renderer-three`       |
+| Storage, lifecycle, device, shells      | `packages/platform` (`docs/specs/multiplatform.md`)       |
+| iOS and Android apps (Capacitor)        | `apps/mobile` ([README](apps/mobile/README.md))           |
 | Boot, camera, HUD, lobby                | `apps/web/src`                                            |
+| Tauri 2 shell, its platform adapter     | `apps/desktop` ([README](apps/desktop/README.md))         |
 
 More rules: [apps/rust-api/CLAUDE.md](apps/rust-api/CLAUDE.md), [packages/engine/CLAUDE.md](packages/engine/CLAUDE.md).
 
 ## Read before changing
 
-- `docs/specs/` (`client.md`, `server.md`, `open-room.md`): follow them. If a spec is wrong, fix it in the same PR
+- `docs/specs/` (`client.md`, `server.md`, `open-room.md`, `multiplatform.md`): follow them. If a spec is wrong, fix it in the same PR
   and say so in your report.
 - `docs/web-game-boilerplate.md` (v4, Vietnamese) is the original design. It also names things that were never
   built, so check the code. `docs/decisions.md` records the differences.
@@ -40,6 +43,7 @@ pnpm check                    # fmt, clippy, contract, structure, naming, ESLint
 - Rust: `cargo build -p <crate>` in `apps/rust-api`
 - sim or `bins/wasm`: `pnpm --filter rust-api build:wasm`
 - web or packages: `pnpm --filter web build`
+- desktop: `pnpm --filter desktop build` (compiles `apps/desktop/src-tauri`, its own Cargo workspace)
 
 Do not run or write slow tests (`cargo test` suites, `pnpm gates:game`, `pnpm test:game`, Playwright, benches,
 load tests, fuzzing) unless the task is a test or performance task. Small compile-only checks are fine.

@@ -1364,13 +1364,14 @@ sees a few commands per second when idle and ≤ 1 per frame when active.
   held past it. A touch of at most 250 ms that never left it fires once toward the facing direction.
   `pointercancel`, window blur and a hidden page release the sticks. Preallocated state, no allocation in
   the handlers.
-- **Mode** (`features/controls`): starts as touch when `(pointer: coarse)` matches; a touch `pointerdown`
+- **Mode** (`features/controls`): starts as touch when `(pointer: coarse)` matches
+  (`device.isTouch` of `@repo/platform`); a touch `pointerdown`
   switches to touch, a mouse pointer event or a key outside a text field switches back. Both devices stay
   attached. The mode sets the `touch` class on `<html>` and the HUD help line. `?touch=1` forces touch mode;
   `?touch=0` forces keyboard/mouse and attaches no TouchDevice. No user-agent sniffing.
 - **Overlay:** DOM only (outside the renderers): base + knob per stick, written with `transform` only on
   frames after a stick changed (the two strings are the allocation); resting rings inside the safe area; a
-  rotate hint in portrait; a fullscreen button where `requestFullscreen` exists (not on iPhone).
+  rotate hint in portrait, with the HUD help line under it (at the top, it overlaps the scoreboard on a phone); a fullscreen button where `requestFullscreen` exists (not on iPhone).
 - **Page:** viewport `viewport-fit=cover`, no user zoom; canvas `touch-action: none`, height `100dvh`; no
   selection or callout outside inputs; `#hud` is inset by the safe area; smaller HUD text under 600 px wide
   or 500 px high.

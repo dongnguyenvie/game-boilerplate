@@ -1,5 +1,74 @@
 # Decisions
 
+## `apps/desktop`: CSP, exact pins, Rust toolchain
+
+- **The desktop shell sets a CSP** (`tauri.conf.json`; it was `null`). Scripts, styles, workers and images load
+  only from the app itself (`blob:` for workers and images, `data:` for images), so a page that ends up running
+  injected markup still cannot pull in remote code. It allows less than a browser tab of the same build would.
+  - `'unsafe-eval'` stays in `script-src`: PixiJS 8 generates its uniform upload code with `new Function` and
+    throws without it. `pixi.js/unsafe-eval` would replace that code in the 2D renderer's per-frame path, and its
+    cost has not been measured. `'wasm-unsafe-eval'` is for the sim.
+  - `connect-src` allows any `https:` and `wss:` host and plain `http`/`ws` on `localhost` and `127.0.0.1`. The
+    API comes from `VITE_API_URL` (or port 7001 on the page's host) and the game server from the match ticket's
+    `serverUrl`, so neither is known when the shell is built. A deploy that wants one host lists it there.
+  - `dangerousDisableAssetCspModification: ["style-src"]`: Tauri would otherwise add a nonce to `style-src` for
+    `index.html`'s inline `<style>`, which turns `'unsafe-inline'` off, and the HUD sets inline styles.
+  - `devCsp` is the same policy: the dev server's HMR socket (`ws://127.0.0.1:1420`) is already in `connect-src`.
+- **`src-tauri` pins each dependency exactly** (`=x.y.z`, the versions its `Cargo.lock` held), as the rest of the
+  repository does, and no longer lists `serde` / `serde_json`, which its code did not use. The version comes from
+  `apps/desktop/package.json`.
+- **`apps/rust-api/rust-toolchain.toml` pins Rust 1.99.1** with the `wasm32-unknown-unknown` target, the version
+  the Dockerfiles and `scripts/build-pages.sh` already pinned. With `channel = "stable"`, a fresh checkout on the
+  newest stable failed `pnpm check` (clippy) until `RUSTUP_TOOLCHAIN` was set by hand. `src-tauri` is outside that
+  directory and keeps the default toolchain.
+- **Correction:** the entry below says a window without focus pauses the game. No game code reads
+  `platform.lifecycle` yet: the engine pauses on its own `visibilitychange` listener, which a window that only lost
+  focus does not fire. The adapter's focus rule applies once code reads it, and an online match must not pause on
+  it ([spec](specs/multiplatform.md#what-stays-on-the-dom)).
+
+## `apps/desktop`: Tauri 2 around the web build
+
+- **The shell serves the web app's own production build** (`apps/web/dist`) and adds one file to it: the adapter's
+  bundle, as a module script ahead of the game's. Nothing of the game is built or configured a second time, so a
+  change to `apps/web`'s Vite config or output reaches the desktop build unchanged.
+- **Dev runs the web app's dev server**, from `apps/desktop/vite.config.ts` (the web config merged with a plugin
+  that adds the same script), so HMR and the COOP/COEP headers are the web app's.
+- **`src-tauri` is a Cargo workspace of its own**, not a member of `apps/rust-api`: that workspace's rules (one
+  exact pin per dependency, the crate structure check, its lock file in the Dockerfiles) are for the server and
+  the sim, and do not fit a GUI dependency tree. `pnpm check` does not cover it; `pnpm --filter desktop build`
+  compiles it.
+- **Storage is the Tauri store plugin** (`platform.json`, a JSON file in the app config directory) rather than
+  a file the shell reads and writes itself: the plugin has the permissions, the atomic write and the path.
+- **A window without focus counts as not visible, and pauses the game.** A browser tab is hidden when left; a
+  desktop window only loses focus. The engine already released the sticks on `blur`.
+## `apps/desktop`: Tauri 2 around the web build
+
+- **The shell serves the web app's own production build** (`apps/web/dist`) and adds one file to it: the adapter's
+  bundle, as a module script ahead of the game's. Nothing of the game is built or configured a second time, so a
+  change to `apps/web`'s Vite config or output reaches the desktop build unchanged.
+- **Dev runs the web app's dev server**, from `apps/desktop/vite.config.ts` (the web config merged with a plugin
+  that adds the same script), so HMR and the COOP/COEP headers are the web app's.
+- **`src-tauri` is a Cargo workspace of its own**, not a member of `apps/rust-api`: that workspace's rules (one
+  exact pin per dependency, the crate structure check, its lock file in the Dockerfiles) are for the server and
+  the sim, and do not fit a GUI dependency tree. `pnpm check` does not cover it; `pnpm --filter desktop build`
+  compiles it.
+- **Storage is the Tauri store plugin** (`platform.json`, a JSON file in the app config directory) rather than
+  a file the shell reads and writes itself: the plugin has the permissions, the atomic write and the path.
+- **A window without focus counts as not visible, and pauses the game.** A browser tab is hidden when left; a
+  desktop window only loses focus. The engine already released the sticks on `blur`.
+
+## `@repo/platform`: one interface for web, Tauri and Capacitor
+
+- **Adapters register at runtime** (`registerPlatform`) instead of the web app importing them, so a shell adds one
+  without editing game code. The registry is on `globalThis`, which also covers an adapter bundled on its own.
+  Registering after `detect()` throws: a silently ignored adapter would be harder to find.
+- **Storage is async** because native stores are. The web app's sign-in store became async with it. A write that
+  `localStorage` refuses is now kept in memory for the run (before, it was dropped).
+- **The engine keeps its own DOM listeners** (visibility, blur, input). They work in both web views, and routing them
+  through the platform would change the engine's API for no gain today.
+- **Vitest** runs the package's unit tests (`pnpm --filter @repo/platform test`, part of `pnpm gates:web`). They use
+  plain fake browser objects, no DOM library.
+
 ## No owner-specific deploy values in the tree
 
 - **`GHCR_OWNER` has no default.** Both production compose files require it (`${GHCR_OWNER:?…}`), so a deploy sets

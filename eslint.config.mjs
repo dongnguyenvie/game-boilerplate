@@ -12,6 +12,8 @@ export default tseslint.config(
       '**/.turbo/**',
       'packages/contract/src/gen/**',
       'packages/sim-wasm/pkg/**',
+      // Native projects and the web build copied into them.
+      'apps/mobile/{www,ios,android}/**',
     ],
   },
   js.configs.recommended,
@@ -22,8 +24,11 @@ export default tseslint.config(
   },
   {
     files: [
+      'apps/mobile/src/**/*.ts',
       'apps/web/src/**/*.ts',
+      'apps/desktop/src/**/*.ts',
       'packages/engine/src/**/*.ts',
+      'packages/platform/src/**/*.ts',
       'packages/renderer-pixi/src/**/*.ts',
       'packages/renderer-three/src/**/*.ts',
       'packages/sim-wasm/src/**/*.ts',

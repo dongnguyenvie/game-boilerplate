@@ -8,7 +8,7 @@
   "scripts": {
     "check": "node scripts/check.mjs",
     "dev": "turbo run dev",
-    "build": "turbo run build",
+    "build": "turbo run build --filter=!desktop",
     "format": "prettier --write . && cargo fmt --all --manifest-path apps/rust-api/Cargo.toml",
     "lint:names": "ls-lint",
     "check:strip": "node scripts/check-strip.mjs",
@@ -17,7 +17,7 @@
     "generate:contract": "cargo run -q --manifest-path apps/rust-api/Cargo.toml -p rb_bin_contract_gen -- --out-ts packages/contract/src/gen --fingerprint apps/rust-api/crates/sim/contract/contract.fingerprint",
     "gates:game": "node scripts/check.mjs --scope rust && pnpm generate:contract --check && cargo build --manifest-path apps/rust-api/Cargo.toml --workspace && cargo check --manifest-path apps/rust-api/Cargo.toml --target wasm32-unknown-unknown -p rb_sim_math -p rb_sim_rng -p rb_sim_contract -p rb_sim_world -p rb_sim_netcode -p rb_bin_wasm && pnpm test:game && pnpm --filter rust-api build:wasm && node scripts/check-wasm-hash.mjs && node scripts/bench-gate.mjs",
     "test:game": "cargo test --manifest-path apps/rust-api/Cargo.toml -p rb_sim_math -p rb_sim_rng -p rb_sim_contract -p rb_sim_contract_derive -p rb_sim_world -p rb_sim_netcode -p rb_game_ticket -p rb_game_room -p rb_game_shard -p rb_game_net -p rb_game_host -p rb_game_app -p rb_bin_wasm -p rb_bin_contract_gen -p rb_bin_loadbot --features rb_game_ticket/sign",
-    "gates:web": "node scripts/check.mjs --scope web && pnpm --filter rust-api build:wasm && pnpm --filter @repo/sim-wasm check-parity && pnpm --filter web build"
+    "gates:web": "node scripts/check.mjs --scope web && pnpm --filter rust-api build:wasm && pnpm --filter @repo/sim-wasm check-parity && pnpm --filter @repo/platform test && pnpm --filter web build"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

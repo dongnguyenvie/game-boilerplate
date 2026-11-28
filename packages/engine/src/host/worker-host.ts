@@ -222,14 +222,17 @@ export class TierBHost implements SimHost, WorkerSide {
     this.input = new InputBatcher();
   }
 
-  /** Resolves once the first frame (tick 0) is in, so the contract can be checked on it. */
+  /** Resolves once the first frame (tick 0) is in, so the contract can be checked on a copy of it. */
   static async start(sim: SimConfig, onFatal: FatalFn, onNet?: NetListener): Promise<TierBHost> {
     const host = await startWorker('B', sim, (w, ready) => new TierBHost(w, ready, sim.tickHz), onFatal, onNet);
     await new Promise<void>((resolve) => {
       if (host.source.newest()) resolve();
       else host.firstFrame = resolve;
     });
-    host.views = [host.source.newest() as FrameView];
+    // A copy: the renderer may still be starting, and once POOL_HOLD_MAX newer frames are in, the pool
+    // hands this buffer back to the worker, which detaches it (its words then read as undefined).
+    const first = (host.source.newest() as FrameView).u32.slice();
+    host.views = [new FrameView(first.buffer, 0, first.byteLength)];
     return host;
   }
 

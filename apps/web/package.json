@@ -23,6 +23,7 @@
   "dependencies": {
     "@repo/contract": "workspace:*",
     "@repo/engine": "workspace:*",
+    "@repo/platform": "workspace:*",
     "@repo/renderer-pixi": "workspace:*",
     "@repo/renderer-three": "workspace:*"
   }

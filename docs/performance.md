@@ -4,6 +4,18 @@ Budgets: `docs/specs/client.md` §0.2, §3.2, §6.6, §6.7, §7.4 and `docs/spec
 This file records the sim (`rb_sim_*`, `rb_bin_wasm`) numbers, then the browser numbers of the client (engine and
 renderers), then the server numbers (`docs/specs/server.md` §8, §10) in the last section.
 
+## Capacitor app on the iOS Simulator (2026-11-28)
+
+Apple M4, macOS 26.1, Xcode 26.3, iPhone 17 simulator with iOS 26.3.1, Debug build of `apps/mobile`, single player,
+portrait. Method: `window.__game.read()` (`MOBILE_QUERY=debug` and `renderer=3d&debug`), logged by a probe script
+added only to a copy of the built app. A simulator uses the Mac's CPU and GPU: this shows that the app runs, and it
+is **not** a phone budget result. No device has been measured.
+
+| Renderer | Tier, backend | First tick | At 25 s: fps, frame p95, draw | Draw calls, triangles |
+|---|---|---|---|---|
+| 2D (PixiJS) | B, WebGL2 | 1.9 s after a simulator reboot | 60, 17 ms, 0 ms | 4, 16 528 |
+| 3D (three.js) | B, WebGL2 | 1.6 s | 60, 17 ms, 2 ms | 8, 124 098 |
+
 ## Reference run (2026-11-27)
 
 Apple M4 (10 cores, 16 GB), macOS 15.5, rustc 1.99.1, Node 24, criterion 0.8.2. The machine was a shared

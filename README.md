@@ -57,11 +57,13 @@ Details: [client spec](docs/specs/client.md), [server spec](docs/specs/server.md
 | Path                                                | Contents                                                                                           |
 | --------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
 | `apps/web`                                          | Vite client: boot, controls, HUD, online lobby, Playwright tests (`e2e/`)                          |
+| `apps/mobile`                                       | Capacitor iOS and Android apps around the web build ([README](apps/mobile/README.md))              |
 | `apps/rust-api`                                     | the Cargo workspace ([README](apps/rust-api/README.md)), SQL migrations, Dockerfiles, fuzz targets |
-| `packages/engine`                                   | worker host, frame transport tiers, clock, input, net client, renderer interface                   |
+| `apps/desktop`                                      | Tauri 2 shell around the web client ([README](apps/desktop/README.md))                             |
 | `packages/renderer-pixi`, `packages/renderer-three` | the 2D and 3D renderers                                                                            |
 | `packages/contract`                                 | render contract views over the generated layout                                                    |
 | `packages/sim-wasm`                                 | TypeScript wrapper of the WASM sim (`pkg/` is generated)                                           |
+| `packages/platform`                                 | storage, lifecycle and device behind one interface, for web and native shells                      |
 | `scripts`                                           | `pnpm check`, code generators, WASM build, benches, Cloudflare Pages build                         |
 | `patches`                                           | the pinned three.js patch                                                                          |
 
@@ -78,20 +80,20 @@ Crates in `apps/rust-api/crates` are named `rb_<group>_<folder>` (`modules` → 
 
 ## Quick start
 
-You need Node (version in `.nvmrc`), the pnpm version in `package.json` → `packageManager`, Rust stable, the
-`wasm32-unknown-unknown` target and the `wasm-bindgen` CLI at the version the workspace pins:
+You need Node (version in `.nvmrc`), the pnpm version in `package.json` → `packageManager`, `rustup` and the
+`wasm-bindgen` CLI at the version the workspace pins. `apps/rust-api/rust-toolchain.toml` pins Rust 1.99.1 with the
+`wasm32-unknown-unknown` target, and `rustup` installs both on the first `cargo` call there:
 
 ```sh
 nvm use
-rustup target add wasm32-unknown-unknown
 cargo install wasm-bindgen-cli --version =0.2.130 --locked
 pnpm install
 pnpm generate                  # TypeScript render contract + WASM sim (both gitignored)
 pnpm --filter web dev          # http://localhost:5173, single-player
 ```
 
-Deploy builds pin Rust 1.99.1 because a newer stable did not compile a dependency
-([why](docs/decisions.md)). If you hit that, set `RUSTUP_TOOLCHAIN=1.99.1`.
+Rust is pinned because a newer stable did not compile a dependency ([why](docs/decisions.md)). `apps/desktop`
+has its own Cargo workspace and builds on the default toolchain.
 
 ### Local online stack
 
@@ -137,10 +139,12 @@ Run from the repository root.
 | `pnpm generate`                   | render contract TypeScript and the WASM sim; `pnpm generate:contract` for the first only                                                                   |
 | `pnpm --filter web build`         | type check and production build of the client (after `pnpm generate`)                                                                                      |
 | `pnpm --filter web preview`       | serve that build; `preview:noisolation` drops COOP/COEP (tier B)                                                                                           |
+| `pnpm --filter mobile sync`       | web build into the iOS and Android projects; `ios` and `android` also launch them ([README](apps/mobile/README.md))                                        |
 | `pnpm gen renderer --keep 2d\|3d` | remove the other renderer; preview with `--dry-run`                                                                                                        |
 | `pnpm --filter rust-api openapi`  | write the API's `openapi.yaml`                                                                                                                             |
-| `pnpm gates:game`                 | **slow:** Rust tests, wasm build, native ↔ wasm hash, bench gate                                                                                           |
-| `pnpm gates:web`                  | web checks, wasm parity, web build                                                                                                                         |
+| `pnpm --filter desktop dev`       | Tauri shell on the web client's dev server ([apps/desktop](apps/desktop/README.md))                                                                        |
+| `pnpm --filter desktop build`     | the web client's build and the native package of the shell; not part of root `pnpm build`                                                                  |
+| `pnpm gates:web`                  | web checks, wasm parity, platform tests, web build                                                                                                         |
 
 Tests, benches and load tools are not part of `pnpm check`. [docs/performance.md](docs/performance.md) says how to
 run the benches, the Playwright suites (`test:e2e`, `test:perf`, `test:online` in `apps/web`) and the load bot
