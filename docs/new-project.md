@@ -63,7 +63,7 @@ rename below becomes a likely merge conflict.
 - The mail templates in `crates/infra/mailer/templates/gen` are vendored: edit the files by hand for your
   wording and brand. `check:strip` has no term for them.
 - The web client keeps its state under `game.*` keys in `localStorage`
-  (`apps/web/src/features/match/email-sign-in.ts`). Rename them if another app shares your origin.
+  (`apps/web/src/features/match/email-sign-in.ts`, through `@repo/platform`). Rename them if another app shares your origin.
 
 ### Names a fork keeps
 

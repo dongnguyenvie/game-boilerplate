@@ -1,5 +1,6 @@
 // TEMPORARY email-only sign-in (`POST /v1/auth/email-bypass`, on only with AUTH_EMAIL_BYPASS=true on the API):
 // no code, no mail. Remove with the API route before real users (docs/decisions.md).
+import { detect } from '@repo/platform';
 
 const EMAIL_KEY = 'game.email';
 const TOKEN_KEY = 'game.apiToken';
@@ -51,23 +52,6 @@ export function errorLine(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-function get(key: string): string | null {
-  try {
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function set(key: string, value: string | null): void {
-  try {
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    // Private mode: kept for this page only.
-  }
-}
-
 /** A v4 uuid; `crypto.randomUUID` exists only in secure contexts (not a phone on http://<LAN IP>). */
 function uuid(): string {
   if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
@@ -78,27 +62,28 @@ function uuid(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-/** The device id of this browser, made once (sessions are per device). */
-function deviceId(): string {
-  let id = get(DEVICE_KEY);
+/** The device id of this install, made once (sessions are per device). */
+async function deviceId(): Promise<string> {
+  const { storage } = detect();
+  let id = await storage.get(DEVICE_KEY);
   if (!id) {
     id = uuid();
-    set(DEVICE_KEY, id);
+    await storage.set(DEVICE_KEY, id);
   }
   return id;
 }
 
 export const store = {
-  email: (): string => get(EMAIL_KEY) ?? '',
-  token: (): string => get(TOKEN_KEY) ?? '',
+  email: async (): Promise<string> => (await detect().storage.get(EMAIL_KEY)) ?? '',
+  token: async (): Promise<string> => (await detect().storage.get(TOKEN_KEY)) ?? '',
   /** The email the stored token belongs to (a `?token=` has none). */
-  setToken(token: string, email: string | null): void {
-    set(TOKEN_KEY, token);
-    if (email !== null) set(EMAIL_KEY, email);
+  async setToken(token: string, email: string | null): Promise<void> {
+    await detect().storage.set(TOKEN_KEY, token);
+    if (email !== null) await detect().storage.set(EMAIL_KEY, email);
   },
-  clearToken(): void {
-    set(TOKEN_KEY, null);
-    set(REFRESH_KEY, null);
+  async clearToken(): Promise<void> {
+    await detect().storage.remove(TOKEN_KEY);
+    await detect().storage.remove(REFRESH_KEY);
   },
 };
 
@@ -115,11 +100,11 @@ export async function signInWithEmail(apiBase: string, email: string): Promise<s
   const res = await fetch(`${apiBase}/auth/email-bypass`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, device: { deviceId: deviceId(), platform: 'WEB' } }),
+    body: JSON.stringify({ email, device: { deviceId: await deviceId(), platform: 'WEB' } }),
   });
   if (!res.ok) throw await apiError(res, 'Sign-in');
   const { session } = (await res.json()) as SessionBody;
-  store.setToken(session.accessToken, email);
-  set(REFRESH_KEY, session.refreshToken);
+  await store.setToken(session.accessToken, email);
+  await detect().storage.set(REFRESH_KEY, session.refreshToken);
   return session.accessToken;
 }

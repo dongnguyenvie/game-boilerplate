@@ -1,5 +1,17 @@
 # Decisions
 
+## `@repo/platform`: one interface for web, Tauri and Capacitor
+
+- **Adapters register at runtime** (`registerPlatform`) instead of the web app importing them, so a shell adds one
+  without editing game code. The registry is on `globalThis`, which also covers an adapter bundled on its own.
+  Registering after `detect()` throws: a silently ignored adapter would be harder to find.
+- **Storage is async** because native stores are. The web app's sign-in store became async with it. A write that
+  `localStorage` refuses is now kept in memory for the run (before, it was dropped).
+- **The engine keeps its own DOM listeners** (visibility, blur, input). They work in both web views, and routing them
+  through the platform would change the engine's API for no gain today.
+- **Vitest** runs the package's unit tests (`pnpm --filter @repo/platform test`, part of `pnpm gates:web`). They use
+  plain fake browser objects, no DOM library.
+
 ## No owner-specific deploy values in the tree
 
 - **`GHCR_OWNER` has no default.** Both production compose files require it (`${GHCR_OWNER:?…}`), so a deploy sets
