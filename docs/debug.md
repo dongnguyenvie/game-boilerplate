@@ -1,8 +1,8 @@
 # Agent debug
 
-A JSON debug surface for coding agents (and people) working on the client: what the game is doing, what it
-logged, and a way to drive the local player, without reading pixels. The server side (trace ids, a log ring,
-`/debug/*` routes) is planned and not built yet.
+A JSON debug surface for coding agents (and people): what the client is doing, what it logged, and a way to
+drive the local player, without reading pixels; and on the game server, its rooms and recent logs. Not built
+yet: the API side (a trace id from the page through the API, its log ring).
 
 ## When it is there
 
@@ -33,6 +33,8 @@ Opens the page in headless Chrome (Playwright), waits for the first frame, runs 
 | `logs.jsonl`     | page and worker console, page errors, failed requests, HTTP ≥ 400, engine fatals, net state changes |
 | `net.json`       | `__agent.net()`, online only                                                   |
 | `screenshot.png` | the page at the end                                                            |
+| `server-rooms.json` | with `--game`/`--game-admin`: the node's `/debug/rooms`                     |
+| `server-logs.jsonl` | with `--game`/`--game-admin`: the node's `/debug/logs` of this match (its id)  |
 
 ```sh
 pnpm --filter web dev                       # in another terminal
@@ -42,6 +44,21 @@ pnpm debug snapshot --input '{"move":[1,0],"fire":true,"ms":800}' --input '{"aim
 pnpm --filter web dev:noisolation           # then --url http://localhost:5173/ for tier B
 pnpm debug snapshot --help
 ```
+
+Online against a local game node, with no API, Postgres or Redis:
+
+```sh
+pnpm debug game                             # in another terminal: the node, built with --features agent-debug
+pnpm debug snapshot --game= --input '{"move":[1,0],"ms":800}'
+```
+
+`--game` mocks the matchmaking API in the page with a ticket signed by the e2e test key (`apps/web/e2e/net-stack.ts`),
+clicks Quick match and waits for the `Running` net state. Afterwards it reads the node's admin port
+(`--game-admin`, default `http://127.0.0.1:7102`): `summary.json` gains `matchId` and `server` (rooms, sessions,
+whether the match has a room, the match's warnings and errors, which also fail the run). `pnpm debug game` serves
+ws on `localhost:7100` (7000 is macOS's AirPlay receiver) and admin on `127.0.0.1:7102`, allows the origin
+`http://localhost:5173`, and lets variables already set in the environment win. `--game-admin` alone reads a node
+the page reached some other way.
 
 It exits 1 when the page never drew a frame or logged an error, so an agent can use it as a check. It needs the
 installed Google Chrome, as the Playwright tests do (`--channel chromium` for Playwright's own). Fetch and Chrome
@@ -54,7 +71,7 @@ All results are plain JSON. `version` changes on a breaking change.
 | Call                    | Returns                                                                                       |
 | ----------------------- | --------------------------------------------------------------------------------------------- |
 | `ready(timeoutMs?)`     | a promise of `state()` once a frame was drawn; rejects on a fatal or after the timeout (20 s) |
-| `state()`               | `running`, `tier`, `backend`, `me`, `tick`, `resync`, `visible`, `total`, `fatal`, `net` (state name, close code), `players` (all 8 slots: x, y, rot, hp, kills, deaths, alive, respawnTicks), `perf` |
+| `state()`               | `running`, `tier`, `backend`, `me`, `matchId` (online: the ticket's uuid), `tick`, `resync`, `visible`, `total`, `fatal`, `net` (state name, close code), `players` (all 8 slots: x, y, rot, hp, kills, deaths, alive, respawnTicks), `perf` |
 | `logs(since?)`          | log entries after sequence number `since`: `{seq, t, level, src, msg}`, `src` is `console`, `window`, `promise`, `engine` or `net`; the last 1000 are kept |
 | `net()`                 | the last `NetInfo` (state, close code, every `NetStats` field), or `null` offline             |
 | `input({move, aim, fire, ms})` | drives the local player like a touch stick: `move` and `aim` in sim axes (y up), held for `ms` (500), then move and fire are released; resolves then |
@@ -62,3 +79,24 @@ All results are plain JSON. `version` changes on a breaking change.
 
 Logs are captured from the moment the module loads, a few milliseconds after the page script starts, and stay
 across an online engine reboot.
+
+## Game server (`--features agent-debug`)
+
+`rb_bin_game` built with the `agent-debug` feature (it forwards `rb_game_app/agent-debug`) keeps the last 5000
+log events that pass `LOG_LEVEL` in memory and answers two more routes on the admin port (`GAME_ADMIN_BIND`). A
+build without the feature has neither; the routes answer 404 there. A feature build refuses to start with
+`GAME_ENV=production`, and logs a warning at start.
+
+| Route                              | Returns                                                                                   |
+| ---------------------------------- | ----------------------------------------------------------------------------------------- |
+| `GET /debug/logs?since=&q=&limit=` | `{next, logs}`: records after `since` (pass `next` back), oldest first, at most `limit` (1000); `q` keeps those whose message, target or a field value contains it. A record is `{seq, ts (unix ms), level, target, message, fields}` |
+| `GET /debug/rooms`                 | `server_id`, `region`, `draining`, `directory_ok`, `sessions`, `rooms`, `capacity`, `shards` (`index`, `rooms`, `max_rooms`), `matches` (`match_id`, `shard`) |
+
+The server writes a match id as 32 lowercase hex digits, the uuid without dashes, in the logs (`match_id`) and in
+`/debug/rooms`, so `q=<id>` finds one match. Shard threads do not log (`docs/specs/server.md` §7), so the ring sees
+what the io and side runtimes log: room start and end, admission (at `LOG_LEVEL=debug`), drain, directory.
+
+```sh
+curl -s 127.0.0.1:7102/debug/rooms
+curl -s '127.0.0.1:7102/debug/logs?q=5a8a10f5e97c5355cb927404ff292d74'
+```

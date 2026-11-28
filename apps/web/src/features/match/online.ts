@@ -18,6 +18,8 @@ const OPEN_AGAIN_MS = 3000;
 export interface OnlineBoot {
   sim: SimConfig;
   localPlayer: number;
+  /** The match's uuid, from the ticket. */
+  matchId: string;
   onNet: NetListener;
 }
 
@@ -50,6 +52,7 @@ function bootOf(lobby: LobbyResult, ticket: MatchTicket, onNet: NetListener): On
       net: { url: ticket.serverUrl, ticket: ticketBytes(ticket.ticket) },
     },
     localPlayer: ticket.slot,
+    matchId: ticket.matchId,
     onNet,
   };
 }

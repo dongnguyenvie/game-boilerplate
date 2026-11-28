@@ -72,24 +72,24 @@ pub(crate) async fn dispatch(
 fn handle(host: &Arc<HostState>, e: Effect) {
     match e {
         Effect::RoomStarted { shard, match_id } => {
-            tracing::info!(shard, match_id = ?match_id.0, "room started");
+            tracing::info!(shard, match_id = %match_id, "room started");
         }
         Effect::Room {
             effect, match_id, ..
         } => match effect {
             RoomEffect::MatchEnded(r) => {
-                tracing::info!(match_id = ?match_id.0, aborted = r.aborted, winner = ?r.winner, "match ended");
+                tracing::info!(match_id = %match_id, aborted = r.aborted, winner = ?r.winner, "match ended");
                 host.open_rooms.ended(match_id);
                 record(host.clone(), r);
             }
             RoomEffect::Seats(seats) => host.open_rooms.seats(match_id, seats),
             RoomEffect::Desync { slot, tick } => {
-                tracing::warn!(match_id = ?match_id.0, slot, tick, "client desync");
+                tracing::warn!(match_id = %match_id, slot, tick, "client desync");
             }
             RoomEffect::Started
             | RoomEffect::PlayerConnected(_)
             | RoomEffect::PlayerDisconnected(_) => {
-                tracing::debug!(match_id = ?match_id.0, ?effect, "room effect");
+                tracing::debug!(match_id = %match_id, ?effect, "room effect");
             }
         },
         Effect::RoomClosed { room, .. } => {
@@ -109,7 +109,7 @@ fn handle(host: &Arc<HostState>, e: Effect) {
                 .map(|s| (*s).to_owned())
                 .or_else(|| panic.downcast_ref::<String>().cloned())
                 .unwrap_or_else(|| "non-string panic".to_owned());
-            tracing::error!(shard, match_id = ?match_id.0, tick, panic = %msg, "room panicked");
+            tracing::error!(shard, match_id = %match_id, tick, panic = %msg, "room panicked");
             host.open_rooms.closed(match_id);
             host.router.closed(match_id);
             record(host.clone(), aborted_result(&room, tick));
@@ -161,7 +161,7 @@ fn record(host: Arc<HostState>, r: MatchResult) {
             match host.providers.results.record(&r).await {
                 Ok(()) => return,
                 Err(e) => {
-                    tracing::warn!(error = %e, match_id = ?r.match_id.0, "match result not recorded, retrying");
+                    tracing::warn!(error = %e, match_id = %r.match_id, "match result not recorded, retrying");
                     tokio::time::sleep(wait).await;
                     wait = (wait * 2).min(Duration::from_secs(5));
                 }

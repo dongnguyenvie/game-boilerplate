@@ -36,6 +36,8 @@ pub(crate) struct HostState {
     pub directory_ok: std::sync::atomic::AtomicBool,
     /// The seats of this node's open rooms, published in the directory.
     pub open_rooms: OpenRooms,
+    /// The agent debug routes' log source; `None` unless the binary was built for it.
+    pub debug: Option<Arc<dyn crate::admin::DebugLogs>>,
 }
 
 impl HostState {

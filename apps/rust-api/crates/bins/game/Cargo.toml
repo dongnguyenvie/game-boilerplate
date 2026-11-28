@@ -10,6 +10,7 @@ workspace = true
 [features]
 default = ["jemalloc"]
 jemalloc = ["dep:tikv-jemallocator"]
+agent-debug = ["rb_game_app/agent-debug"]
 
 [dependencies]
 rb_game_app = { path = "../../game/app" }

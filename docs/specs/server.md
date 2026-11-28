@@ -941,7 +941,7 @@ Deps: sim, room, shard, net, ticket, `tokio`, `async-trait`, `bytes`, `rtrb`, `c
 | `src/effects.rs` | pump (`spawn_blocking`) + dispatcher |
 | `src/heartbeat.rs` | `ServerStatus` every 2 s |
 | `src/metrics.rs` | per-shard aggregation, Prometheus text |
-| `src/admin.rs` | minimal HTTP/1.1: `GET /metrics`, `/healthz`, `/readyz` (D7) |
+| `src/admin.rs` | minimal HTTP/1.1: `GET /metrics`, `/healthz`, `/readyz` (D7); with `HostConfig.debug` (an `agent-debug` build), `/debug/logs` and `/debug/rooms` (`docs/debug.md`) |
 | `src/drain.rs` | `Draining` flag, shutdown sequence |
 
 ```rust

@@ -50,6 +50,8 @@ export interface AgentState {
   tier: string | null;
   backend: string;
   me: number;
+  /** Online: the match uuid; the game server logs it as 32 hex digits (no dashes). */
+  matchId: string | null;
   tick: number;
   resync: boolean;
   visible: number;
@@ -74,6 +76,7 @@ export interface InputRequest {
 export interface EngineLink {
   engine: Engine;
   me: number;
+  matchId: string | null;
   stats: RenderStats;
   ctx(): FrameContext | null;
 }
@@ -136,6 +139,7 @@ function state(): AgentState {
     tier: link?.engine.tier ?? null,
     backend: link?.stats.backend ?? '',
     me: link?.me ?? 0,
+    matchId: link?.matchId ?? null,
     tick: c?.pair.curr.tick ?? 0,
     resync: c?.pair.resync ?? false,
     visible: c?.pair.curr.visibleCount ?? 0,

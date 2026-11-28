@@ -90,6 +90,7 @@ impl Node {
             modes: rb_game_app::modes::MODES,
             room_defaults: RoomDefaults::default(),
             drain_grace: Duration::from_secs(1),
+            debug: None,
         };
         tweak(&mut cfg);
         let (stop_tx, stop_rx) = tokio::sync::oneshot::channel::<()>();
