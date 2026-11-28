@@ -62,6 +62,10 @@ xcrun simctl launch --console-pty booted com.example.gameboilerplate     # print
 xcrun simctl io booted screenshot shot.png                               # in another terminal
 ```
 
+In a session that cannot show a window (an agent, SSH), `xcodebuild` can sit at `Resolve Package Graph` for good: it is
+waiting on a keychain prompt. Add `-packageAuthorizationProvider netrc` to the command. The package is public, so it
+needs no credentials. Keep `Package.resolved` (under `App.xcodeproj/project.xcworkspace`) committed.
+
 ### Android debug APK
 
 ```sh
