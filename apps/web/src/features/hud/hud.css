@@ -118,6 +118,13 @@
 .touch .hud-hp {
   bottom: 12px;
 }
+/* Portrait: the top row has no room between the killfeed and the scoreboard, so the help goes under
+   the rotate notice (touch.css, top 62%), still clear of the thumb sticks. */
+@media (orientation: portrait) {
+  .touch .hud-help {
+    top: calc(62% + 44px);
+  }
+}
 /* Small screens: a phone in portrait (narrow) or in landscape (short). */
 @media (max-width: 600px), (max-height: 500px) {
   #hud {
