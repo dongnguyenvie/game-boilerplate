@@ -1,0 +1,52 @@
+# T2 (docs/specs/server.md §10): `cargo +nightly fuzz run <target>`, see README.md. Its own
+# workspace: nightly and libFuzzer stay out of the main build and `pnpm check`.
+[package]
+name = "rb_fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+rb_sim_netcode = { path = "../crates/sim/netcode" }
+rb_game_ticket = { path = "../crates/game/ticket", features = ["sign"] }
+
+[[bin]]
+name = "decode_input"
+path = "fuzz_targets/decode_input.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay_reader"
+path = "fuzz_targets/relay_reader.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "delta_reader"
+path = "fuzz_targets/delta_reader.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "decode_hello"
+path = "fuzz_targets/decode_hello.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ticket_verify"
+path = "fuzz_targets/ticket_verify.rs"
+test = false
+doc = false
+bench = false
