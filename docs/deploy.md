@@ -162,6 +162,9 @@ npx wrangler pages deploy apps/web/dist --project-name <project>
 `VITE_API_URL` is written into the bundle, so changing it needs a rebuild. The script stops a Pages build that
 does not set it.
 
+It also stops a build with `VITE_AGENT_DEBUG` set, or whose output contains the agent debug API (`__agent`,
+[docs/debug.md](debug.md)). Do not add that variable to the Pages settings.
+
 `apps/web/public/` is copied into the output:
 
 - `_headers`: `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` (without

@@ -144,6 +144,7 @@ Run from the repository root.
 | `pnpm --filter rust-api openapi`  | write the API's `openapi.yaml`                                                                                                                             |
 | `pnpm --filter desktop dev`       | Tauri shell on the web client's dev server ([apps/desktop](apps/desktop/README.md))                                                                        |
 | `pnpm --filter desktop build`     | the web client's build and the native package of the shell; not part of root `pnpm build`                                                                  |
+| `pnpm debug snapshot`             | headless Chrome on the dev server: state, logs and a screenshot in `.debug/` ([docs/debug.md](docs/debug.md))                                              |
 | `pnpm gates:web`                  | web checks, wasm parity, platform tests, web build                                                                                                         |
 
 Tests, benches and load tools are not part of `pnpm check`. [docs/performance.md](docs/performance.md) says how to

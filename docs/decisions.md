@@ -1,5 +1,20 @@
 # Decisions
 
+## Agent debug API (`window.__agent`, `pnpm debug`)
+
+- **Gated at build time, not at run time.** The module is in dev builds and in builds with `VITE_AGENT_DEBUG=1`,
+  and nowhere else: a production bundle has neither the code nor a switch to turn it on. A query parameter would
+  have shipped it to players. `scripts/build-pages.sh` refuses the variable and checks `apps/web/dist` for
+  `__agent` afterwards, since an `apps/web/.env.local` would also set it.
+- **Separate from `?debug`.** The Playwright tests read `window.__game` on production builds, and `?debug` also
+  turns on renderer counters that change the numbers being measured. `__agent` changes nothing in the frame.
+- **It wraps `console`** (error, warn, info, log) to keep a ring of the last 1000 entries. DevTools then shows the
+  wrapper as the caller of every log line in dev builds; the stack in the message is unchanged.
+- **Input goes through `ActionState`** (move, aim direction, fire), the same path as the touch sticks, so it works
+  in every tier and online.
+- Client only for now. The server half (a trace id from the page to the API and the game server, a log ring and
+  `/debug` routes behind a Cargo feature, refused with `APP_ENV=production`) comes next.
+
 ## `apps/desktop`: CSP, exact pins, Rust toolchain
 
 - **The desktop shell sets a CSP** (`tauri.conf.json`; it was `null`). Scripts, styles, workers and images load
