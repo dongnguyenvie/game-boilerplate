@@ -10,7 +10,7 @@ if [ -n "${CF_PAGES:-}" ] && [ -z "${VITE_API_URL:-}" ]; then
   exit 1
 fi
 
-# The same pin as the Dockerfiles, over `channel = "stable"` of rust-toolchain.toml.
+# The same pin as the Dockerfiles and rust-toolchain.toml.
 export RUSTUP_TOOLCHAIN="${RUSTUP_TOOLCHAIN:-1.99.1}"
 export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
 if ! command -v rustup >/dev/null; then
