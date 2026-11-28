@@ -1,0 +1,21 @@
+{
+  "name": "@repo/renderer-three",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/contract": "workspace:*",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@repo/engine": "workspace:*",
+    "@types/three": "0.187.0",
+    "typescript": "^5.9.3"
+  }
+}

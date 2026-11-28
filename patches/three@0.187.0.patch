@@ -1,0 +1,608 @@
+diff --git a/build/three.tsl.js b/build/three.tsl.js
+index 7c8d2322834904c1247c79cda31beff8e2bfc497..7e2a5fe36f5fe5073b439ca565c703325d5fdaa5 100644
+--- a/build/three.tsl.js
++++ b/build/three.tsl.js
+@@ -24059,12 +24059,13 @@ class ReferenceAttributeNode extends Node {
+ 	getValueFromReference( object ) {
+ 
+ 		let value = object;
++		const properties = this.properties;
+ 
+-		for ( const property of this.properties ) {
++		for ( let i = 0; i < properties.length; i ++ ) { // [patch] no iterator
+ 
+ 			if ( value === undefined || value === null ) break;
+ 
+-			value = value[ property ];
++			value = value[ properties[ i ] ];
+ 
+ 		}
+ 
+diff --git a/build/three.webgpu.js b/build/three.webgpu.js
+index f8fc49fe7df98cbac4609603a1f2a2c6aea79675..76e785f0ae8d039ef1a804165baaf549aea32d7f 100644
+--- a/build/three.webgpu.js
++++ b/build/three.webgpu.js
+@@ -6139,7 +6139,9 @@ class RenderObject {
+ 
+ 			}
+ 
+-			for ( const { node } of this.getNodeBuilderState().nodeAttributes ) {
++			for ( let i3 = 0, list3 = this.getNodeBuilderState().nodeAttributes; i3 < list3.length; i3 ++ ) { // [patch]
++
++				const { node } = list3[ i3 ];
+ 
+ 				if ( node && node.attribute ) {
+ 
+@@ -6204,7 +6206,9 @@ class RenderObject {
+ 		_cacheKeyValues$1[ 3 ] = this.renderer.contextNode.id;
+ 		_cacheKeyValues$1[ 4 ] = this.renderer.contextNode.version;
+ 
+-		return hashArray( _cacheKeyValues$1 );
++		if ( this._dynamicKeyMemo === undefined ) this._dynamicKeyMemo = createHashMemo(); // [patch]
++
++		return hashArrayMemo( _cacheKeyValues$1, this._dynamicKeyMemo );
+ 
+ 	}
+ 
+@@ -6697,6 +6701,25 @@ class Attributes extends DataMap {
+ 
+ 	}
+ 
++	// [patch] its own method: the closure's context is made only when it is called
++	_trackDispose( attribute, data ) {
++
++		data.onDispose = () => {
++
++			this.delete( attribute );
++
++		};
++
++		attribute.addEventListener( 'dispose', data.onDispose );
++
++		// see #31798 why tracking separate remove listeners is required right now
++		data.ref = new WeakRef( attribute );
++
++		this._tracked.add( data.ref );
++		this._registry.register( attribute, data.ref, data.ref );
++
++	}
++
+ 	/**
+ 	 * Updates the given attribute. This method creates attribute buffers
+ 	 * for new attributes and updates data for existing ones.
+@@ -6737,23 +6760,7 @@ class Attributes extends DataMap {
+ 
+ 			// interleaved buffer attributes are not event dispatchers
+ 
+-			if ( attribute.isBufferAttribute === true ) {
+-
+-				data.onDispose = () => {
+-
+-					this.delete( attribute );
+-
+-				};
+-
+-				attribute.addEventListener( 'dispose', data.onDispose );
+-
+-				// see #31798 why tracking separate remove listeners is required right now
+-				data.ref = new WeakRef( attribute );
+-
+-				this._tracked.add( data.ref );
+-				this._registry.register( attribute, data.ref, data.ref );
+-
+-			}
++			if ( attribute.isBufferAttribute === true ) this._trackDispose( attribute, data );
+ 
+ 		} else {
+ 
+@@ -7053,7 +7060,9 @@ class Geometries extends DataMap {
+ 
+ 		const attributes = renderObject.getAttributes();
+ 
+-		for ( const attribute of attributes ) {
++		for ( let i2 = 0, list2 = attributes; i2 < list2.length; i2 ++ ) { // [patch]
++
++			const attribute = list2[ i2 ];
+ 
+ 			if ( attribute.isStorageBufferAttribute || attribute.isStorageInstancedBufferAttribute ) {
+ 
+@@ -8701,9 +8710,13 @@ class Bindings extends DataMap {
+ 
+ 		const bindings = this.getForRender( renderObject );
+ 
+-		for ( const bindGroup of bindings ) {
++		for ( let i2 = 0, list2 = bindings; i2 < list2.length; i2 ++ ) { // [patch]
+ 
+-			for ( const binding of bindGroup.bindings ) {
++			const bindGroup = list2[ i2 ];
++
++			for ( let i3 = 0, list3 = bindGroup.bindings; i3 < list3.length; i3 ++ ) { // [patch]
++
++				const binding = list3[ i3 ];
+ 
+ 				if ( ( binding.isNodeUniformsGroup === true || binding.isNodeUniformBuffer === true ) && binding.groupNode.shared === true ) {
+ 
+@@ -8889,7 +8902,9 @@ class Bindings extends DataMap {
+ 	 */
+ 	_updateBindings( bindings ) {
+ 
+-		for ( const bindGroup of bindings ) {
++		for ( let i2 = 0, list2 = bindings; i2 < list2.length; i2 ++ ) { // [patch]
++
++			const bindGroup = list2[ i2 ];
+ 
+ 			this._update( bindGroup, bindings );
+ 
+@@ -8914,7 +8929,9 @@ class Bindings extends DataMap {
+ 
+ 		// iterate over all bindings and check if buffer updates or a new binding group is required
+ 
+-		for ( const binding of bindGroup.bindings ) {
++		for ( let i2 = 0, list2 = bindGroup.bindings; i2 < list2.length; i2 ++ ) { // [patch]
++
++			const binding = list2[ i2 ];
+ 
+ 			const updatedGroup = this.nodes.updateGroup( binding );
+ 
+@@ -9159,6 +9176,40 @@ function needsDoublePass( material ) {
+  * @private
+  * @augments Pipeline
+  */
++// [patch] the hash of a short list of numbers, computed again only when one of them changed. The
++// result is kept in a plain array, so returning it boxes no new number.
++function createHashMemo() {
++
++	return { inputs: [], hash: [ null ] };
++
++}
++
++function hashArrayMemo( values, memo ) {
++
++	const inputs = memo.inputs;
++	let same = memo.hash[ 0 ] !== null && inputs.length === values.length;
++
++	for ( let i = 0; same && i < values.length; i ++ ) same = inputs[ i ] === values[ i ];
++
++	if ( same === false ) {
++
++		while ( inputs.length > values.length ) inputs.pop();
++		for ( let i = 0; i < values.length; i ++ ) inputs[ i ] = values[ i ];
++		memo.hash[ 0 ] = hashArray( values );
++
++	}
++
++	return memo.hash[ 0 ];
++
++}
++
++// [patch]
++function emptyKeepingStorage( array ) {
++
++	while ( array.length > 0 ) array.pop();
++
++}
++
+ class RenderList {
+ 
+ 	/**
+@@ -9293,12 +9344,12 @@ class RenderList {
+ 
+ 		this.renderItemsIndex = 0;
+ 
+-		this.opaque.length = 0;
+-		this.transparentDoublePass.length = 0;
+-		this.transparent.length = 0;
+-		this.bundles.length = 0;
++		emptyKeepingStorage( this.opaque ); // [patch]
++		emptyKeepingStorage( this.transparentDoublePass );
++		emptyKeepingStorage( this.transparent );
++		emptyKeepingStorage( this.bundles );
+ 
+-		this.lightsArray.length = 0;
++		emptyKeepingStorage( this.lightsArray );
+ 
+ 		this.occlusionQueryCount = 0;
+ 
+@@ -9630,21 +9681,25 @@ class RenderLists {
+ 
+ 		this._frameId = frameId;
+ 
+-		for ( const list of this._activeLists ) {
++		// [patch] forEach with one function, not a new iterator every frame
++		if ( this._expire === undefined ) {
+ 
+-			// if a render list has not been used within 10 frames, consider
+-			// it as inactive and clear it
++			this._expire = ( list ) => {
+ 
+-			if ( frameId - list.frameId > 10 ) {
++				// a render list unused for 10 frames is inactive: clear it
++				if ( this._frameId - list.frameId > 10 ) {
+ 
+-				list.clear();
++					list.clear();
++					this._activeLists.delete( list );
+ 
+-				this._activeLists.delete( list );
++				}
+ 
+-			}
++			};
+ 
+ 		}
+ 
++		this._activeLists.forEach( this._expire );
++
+ 	}
+ 
+ 	/**
+@@ -10008,6 +10063,25 @@ class RenderContexts {
+ 	 */
+ 	get( renderTarget = null, mrt = null, callDepth = 0, camera = null ) {
+ 
++		// [patch] the canvas pass: the same context every render, so no key is built
++		const canvasPass = renderTarget === null && mrt === null && callDepth === 0;
++		const ortho = canvasPass && camera?.isOrthographicCamera === true;
++
++		if ( canvasPass ) {
++
++			const cached = ortho ? this._canvasOrtho : this._canvasPerspective;
++
++			if ( cached !== undefined && cached.epoch === this._renderContexts ) {
++
++				cached.state.clearDepthValue = this.renderer.getClearDepth();
++				cached.state.clearStencilValue = this.renderer.getClearStencil();
++
++				return cached.state;
++
++			}
++
++		}
++
+ 		//
+ 
+ 		let attachmentState;
+@@ -10058,6 +10132,15 @@ class RenderContexts {
+ 		renderState.clearDepthValue = this.renderer.getClearDepth();
+ 		renderState.clearStencilValue = this.renderer.getClearStencil();
+ 
++		if ( canvasPass ) {
++
++			// `dispose` replaces `_renderContexts`, which drops these entries too
++			const entry = { state: renderState, epoch: this._renderContexts };
++			if ( ortho ) this._canvasOrtho = entry;
++			else this._canvasPerspective = entry;
++
++		}
++
+ 		return renderState;
+ 
+ 	}
+@@ -18387,18 +18470,19 @@ class NodeManager extends DataMap {
+ 			if ( fogNode ) _cacheKeyValues.push( fogNode.getCacheKey() );
+ 
+ 			cacheKeyData.callId = callId;
+-			cacheKeyData.cacheKey = hashArray( _cacheKeyValues );
++			if ( cacheKeyData.memo === undefined ) cacheKeyData.memo = createHashMemo(); // [patch]
++			cacheKeyData.cacheKey = hashArrayMemo( _cacheKeyValues, cacheKeyData.memo );
+ 
+ 			this.callHashCache.set( _chainKeys$1, cacheKeyData );
+ 
+-			_cacheKeyValues.length = 0;
++			emptyKeepingStorage( _cacheKeyValues ); // [patch]
+ 
+ 		}
+ 
+ 		_chainKeys$1[ 0 ] = null;
+ 		_chainKeys$1[ 1 ] = null;
+ 
+-		return cacheKeyData.cacheKey;
++		return cacheKeyData.memo.hash[ 0 ]; // [patch] the stored number, not a copy of it
+ 
+ 	}
+ 
+@@ -18431,7 +18515,26 @@ class NodeManager extends DataMap {
+ 
+ 			if ( sceneData.background !== background || forceUpdate ) {
+ 
+-				const backgroundNode = this.getCacheNode( 'background', background, () => {
++				const backgroundNode = this._createBackgroundNode( scene, background, forceUpdate ); // [patch]
++
++				sceneData.backgroundNode = backgroundNode;
++				sceneData.background = background;
++				sceneData.backgroundBlurriness = scene.backgroundBlurriness;
++
++			}
++
++		} else if ( sceneData.backgroundNode ) {
++
++			delete sceneData.backgroundNode;
++			delete sceneData.background;
++
++		}
++
++	}
++
++	_createBackgroundNode( scene, background, forceUpdate ) {
++
++				return this.getCacheNode( 'background', background, () => {
+ 
+ 					if ( background.isCubeTexture === true || background.mapping === EquirectangularReflectionMapping || background.mapping === EquirectangularRefractionMapping ) {
+ 
+@@ -18469,19 +18572,6 @@ class NodeManager extends DataMap {
+ 
+ 				}, forceUpdate );
+ 
+-				sceneData.backgroundNode = backgroundNode;
+-				sceneData.background = background;
+-				sceneData.backgroundBlurriness = scene.backgroundBlurriness;
+-
+-			}
+-
+-		} else if ( sceneData.backgroundNode ) {
+-
+-			delete sceneData.backgroundNode;
+-			delete sceneData.background;
+-
+-		}
+-
+ 	}
+ 
+ 	/**
+@@ -18547,26 +18637,27 @@ class NodeManager extends DataMap {
+ 
+ 			if ( sceneData.fog !== sceneFog ) {
+ 
+-				const fogNode = this.getCacheNode( 'fog', sceneFog, () => {
++				const fogSource = sceneFog; // [patch] the closure captures this block's variable only
++				const fogNode = this.getCacheNode( 'fog', fogSource, () => {
+ 
+-					if ( sceneFog.isFogExp2 ) {
++					if ( fogSource.isFogExp2 ) {
+ 
+-						const color = reference$1( 'color', 'color', sceneFog ).setGroup( renderGroup );
+-						const density = reference$1( 'density', 'float', sceneFog ).setGroup( renderGroup );
++						const color = reference$1( 'color', 'color', fogSource ).setGroup( renderGroup );
++						const density = reference$1( 'density', 'float', fogSource ).setGroup( renderGroup );
+ 
+ 						return fog( color, densityFogFactor( density ) );
+ 
+-					} else if ( sceneFog.isFog ) {
++					} else if ( fogSource.isFog ) {
+ 
+-						const color = reference$1( 'color', 'color', sceneFog ).setGroup( renderGroup );
+-						const near = reference$1( 'near', 'float', sceneFog ).setGroup( renderGroup );
+-						const far = reference$1( 'far', 'float', sceneFog ).setGroup( renderGroup );
++						const color = reference$1( 'color', 'color', fogSource ).setGroup( renderGroup );
++						const near = reference$1( 'near', 'float', fogSource ).setGroup( renderGroup );
++						const far = reference$1( 'far', 'float', fogSource ).setGroup( renderGroup );
+ 
+ 						return fog( color, rangeFogFactor( near, far ) );
+ 
+ 					} else {
+ 
+-						error( 'Renderer: Unsupported fog configuration.', sceneFog );
++						error( 'Renderer: Unsupported fog configuration.', fogSource );
+ 
+ 					}
+ 
+@@ -18601,19 +18692,20 @@ class NodeManager extends DataMap {
+ 
+ 			if ( sceneData.environment !== environment ) {
+ 
+-				const environmentNode = this.getCacheNode( 'environment', environment, () => {
++				const source = environment; // [patch] as in updateFog
++				const environmentNode = this.getCacheNode( 'environment', source, () => {
+ 
+-					if ( environment.isCubeTexture === true ) {
++					if ( source.isCubeTexture === true ) {
+ 
+-						return cubeTexture( environment );
++						return cubeTexture( source );
+ 
+-					} else if ( environment.isTexture === true ) {
++					} else if ( source.isTexture === true ) {
+ 
+-						return texture( environment );
++						return texture( source );
+ 
+ 					} else {
+ 
+-						error( 'Nodes: Unsupported environment configuration.', environment );
++						error( 'Nodes: Unsupported environment configuration.', source );
+ 
+ 					}
+ 
+@@ -18752,7 +18844,9 @@ class NodeManager extends DataMap {
+ 
+ 		const nodeBuilder = renderObject.getNodeBuilderState();
+ 
+-		for ( const node of nodeBuilder.updateBeforeNodes ) {
++		for ( let i2 = 0, list2 = nodeBuilder.updateBeforeNodes; i2 < list2.length; i2 ++ ) { // [patch]
++
++			const node = list2[ i2 ];
+ 
+ 			// update frame state for each node
+ 
+@@ -18772,7 +18866,9 @@ class NodeManager extends DataMap {
+ 
+ 		const nodeBuilder = renderObject.getNodeBuilderState();
+ 
+-		for ( const node of nodeBuilder.updateAfterNodes ) {
++		for ( let i2 = 0, list2 = nodeBuilder.updateAfterNodes; i2 < list2.length; i2 ++ ) { // [patch]
++
++			const node = list2[ i2 ];
+ 
+ 			// update frame state for each node
+ 
+@@ -18852,7 +18948,9 @@ class NodeManager extends DataMap {
+ 		const nodeFrame = this.getNodeFrameForRender( renderObject );
+ 		const nodeBuilder = renderObject.getNodeBuilderState();
+ 
+-		for ( const node of nodeBuilder.updateNodes ) {
++		for ( let i2 = 0, list2 = nodeBuilder.updateNodes; i2 < list2.length; i2 ++ ) { // [patch]
++
++			const node = list2[ i2 ];
+ 
+ 			nodeFrame.updateNode( node );
+ 
+@@ -22033,7 +22131,7 @@ class StandardDrawingPipeline {
+ 
+ 		} else {
+ 
+-			this._frustum.setFromProjectionMatrix( this._projScreenMatrix, camera.coordinateSystem, camera.reversedDepth );
++			this._frustumCamera = camera; // [patch] built by the first culled object (isCulled)
+ 
+ 		}
+ 
+@@ -22074,6 +22172,13 @@ class StandardDrawingPipeline {
+ 
+ 		if ( ! object.frustumCulled || this._bundleDepth > 0 ) return false;
+ 
++		if ( this._frustumCamera === camera && object.frustumCulled === true ) { // [patch]
++
++			this._frustum.setFromProjectionMatrix( this._projScreenMatrix, camera.coordinateSystem, camera.reversedDepth );
++			this._frustumCamera = null;
++
++		}
++
+ 		const frustum = camera.isArrayCamera ? this._frustumArray : this._frustum;
+ 
+ 		return ! object.intersectsFrustum( frustum );
+@@ -26617,7 +26722,8 @@ class Buffer extends Binding {
+ 	 */
+ 	clearUpdateRanges() {
+ 
+-		this.updateRanges.length = 0;
++		const ranges = this.updateRanges;
++		while ( ranges.length > 0 ) ranges.pop(); // [patch] keeps the storage
+ 
+ 	}
+ 
+@@ -26856,14 +26962,8 @@ class UniformsGroup extends UniformBuffer {
+ 		 */
+ 		this._updateRangeCache = new Map();
+ 
+-		/**
+-		 * Uniform indices whose range has already been pushed into `updateRanges`
+-		 * during the current update cycle. Reset on `clearUpdateRanges()`.
+-		 *
+-		 * @private
+-		 * @type {Set<number>}
+-		 */
+-		this._addedIndices = new Set();
++		// [patch] a cached range is in `updateRanges` when its `cycle` is this one
++		this._rangeCycle = 1;
+ 
+ 	}
+ 
+@@ -26876,21 +26976,21 @@ class UniformsGroup extends UniformBuffer {
+ 
+ 		const index = uniform.index;
+ 
+-		if ( this._addedIndices.has( index ) ) return;
+-
+ 		let range = this._updateRangeCache.get( index );
+ 
+ 		if ( range === undefined ) {
+ 
+-			range = { start: 0, count: 0 };
++			range = { start: 0, count: 0, cycle: 0 };
+ 			this._updateRangeCache.set( index, range );
+ 
+ 		}
+ 
++		if ( range.cycle === this._rangeCycle ) return;
++
+ 		range.start = uniform.offset;
+ 		range.count = uniform.itemSize;
+ 
+-		this._addedIndices.add( index );
++		range.cycle = this._rangeCycle;
+ 		this.updateRanges.push( range );
+ 
+ 	}
+@@ -26900,7 +27000,7 @@ class UniformsGroup extends UniformBuffer {
+ 	 */
+ 	clearUpdateRanges() {
+ 
+-		this._addedIndices.clear();
++		this._rangeCycle ++;
+ 
+ 		super.clearUpdateRanges();
+ 
+@@ -27074,7 +27174,7 @@ class UniformsGroup extends UniformBuffer {
+ 		clone._values = null;
+ 		clone._updateRanges = [];
+ 		clone._updateRangeCache = new Map();
+-		clone._addedIndices = new Set();
++		clone._rangeCycle = 1;
+ 
+ 		return clone;
+ 
+@@ -30272,6 +30372,8 @@ class Backend {
+ 	 */
+ 	updateTimeStampUID( abstractRenderContext ) {
+ 
++		if ( this.trackTimestamp !== true ) return; // [patch]
++
+ 		const contextData = this.get( abstractRenderContext );
+ 		const frame = this.renderer.info.frame;
+ 
+@@ -32680,7 +32782,7 @@ class WebGLState {
+ 
+ 		const { gl } = this;
+ 
+-		const key = `${target}-${index}`;
++		const key = target * 256 + index; // [patch] a number: indices are below 256
+ 
+ 		if ( this.currentBoundBufferBases[ key ] !== buffer ) {
+ 
+@@ -38145,9 +38247,13 @@ class WebGLBackend extends Backend {
+ 		let uniformBuffers = 0;
+ 		let textures = 0;
+ 
+-		for ( const bindGroup of bindings ) {
++		for ( let i2 = 0, list2 = bindings; i2 < list2.length; i2 ++ ) { // [patch]
+ 
+-			for ( const binding of bindGroup.bindings ) {
++			const bindGroup = list2[ i2 ];
++
++			for ( let i3 = 0, list3 = bindGroup.bindings; i3 < list3.length; i3 ++ ) { // [patch]
++
++				const binding = list3[ i3 ];
+ 
+ 				const bindingData = this.get( binding );
+ 
+@@ -49665,7 +49771,8 @@ class WebGPUBackend extends Backend {
+ 
+ 		//
+ 
+-		_commandEncoderDescriptor.label = 'renderContext_' + renderContext.id;
++		if ( renderContextData.label === undefined ) renderContextData.label = 'renderContext_' + renderContext.id; // [patch]
++		_commandEncoderDescriptor.label = renderContextData.label;
+ 		const encoder = device.createCommandEncoder( _commandEncoderDescriptor );
+ 		_commandEncoderDescriptor.reset();
+ 
+@@ -49741,7 +49848,20 @@ class WebGPUBackend extends Backend {
+ 	 */
+ 	_resetRenderContextData( renderContextData ) {
+ 
+-		renderContextData.currentSets = { attributes: {}, bindingGroups: [], pipeline: null, index: null };
++		const sets = renderContextData.currentSets;
++
++		if ( sets === undefined || sets === null ) { // [patch] reused from pass to pass
++
++			renderContextData.currentSets = { attributes: [], bindingGroups: [], pipeline: null, index: null };
++
++		} else {
++
++			for ( let i = 0; i < sets.attributes.length; i ++ ) sets.attributes[ i ] = null;
++			for ( let i = 0; i < sets.bindingGroups.length; i ++ ) sets.bindingGroups[ i ] = null;
++			sets.pipeline = null;
++			sets.index = null;
++
++		}
+ 
+ 		if ( renderContextData.currentBlendColor === undefined ) renderContextData.currentBlendColor = new Color();
+ 
