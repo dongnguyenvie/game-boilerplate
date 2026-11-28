@@ -62,6 +62,7 @@ Details: [client spec](docs/specs/client.md), [server spec](docs/specs/server.md
 | `packages/renderer-pixi`, `packages/renderer-three` | the 2D and 3D renderers                                                                            |
 | `packages/contract`                                 | render contract views over the generated layout                                                    |
 | `packages/sim-wasm`                                 | TypeScript wrapper of the WASM sim (`pkg/` is generated)                                           |
+| `packages/platform`                                 | storage, lifecycle and device behind one interface, for web and native shells                      |
 | `scripts`                                           | `pnpm check`, code generators, WASM build, benches, Cloudflare Pages build                         |
 | `patches`                                           | the pinned three.js patch                                                                          |
 
@@ -140,7 +141,7 @@ Run from the repository root.
 | `pnpm gen renderer --keep 2d\|3d` | remove the other renderer; preview with `--dry-run`                                                                                                        |
 | `pnpm --filter rust-api openapi`  | write the API's `openapi.yaml`                                                                                                                             |
 | `pnpm gates:game`                 | **slow:** Rust tests, wasm build, native ↔ wasm hash, bench gate                                                                                           |
-| `pnpm gates:web`                  | web checks, wasm parity, web build                                                                                                                         |
+| `pnpm gates:web`                  | web checks, wasm parity, platform tests, web build                                                                                                         |
 
 Tests, benches and load tools are not part of `pnpm check`. [docs/performance.md](docs/performance.md) says how to
 run the benches, the Playwright suites (`test:e2e`, `test:perf`, `test:online` in `apps/web`) and the load bot

@@ -14,13 +14,14 @@ Instructions for coding agents. [README.md](README.md) has setup, the local onli
 | REST API, matchmaking, auth             | `apps/rust-api/crates/modules`                            |
 | Worker, tiers, clock, input, net client | `packages/engine`                                         |
 | 2D and 3D drawing                       | `packages/renderer-pixi`, `packages/renderer-three`       |
+| Storage, lifecycle, device, shells      | `packages/platform` (`docs/specs/multiplatform.md`)       |
 | Boot, camera, HUD, lobby                | `apps/web/src`                                            |
 
 More rules: [apps/rust-api/CLAUDE.md](apps/rust-api/CLAUDE.md), [packages/engine/CLAUDE.md](packages/engine/CLAUDE.md).
 
 ## Read before changing
 
-- `docs/specs/` (`client.md`, `server.md`, `open-room.md`): follow them. If a spec is wrong, fix it in the same PR
+- `docs/specs/` (`client.md`, `server.md`, `open-room.md`, `multiplatform.md`): follow them. If a spec is wrong, fix it in the same PR
   and say so in your report.
 - `docs/web-game-boilerplate.md` (v4, Vietnamese) is the original design. It also names things that were never
   built, so check the code. `docs/decisions.md` records the differences.

@@ -22,7 +22,7 @@ export interface LobbyResult {
 }
 
 /** Shows the lobby; resolves once a match ticket is in hand. */
-export function showLobby(root: HTMLElement, apiBase: string, search: string): Promise<LobbyResult> {
+export async function showLobby(root: HTMLElement, apiBase: string, search: string): Promise<LobbyResult> {
   const q = new URLSearchParams(search);
   const box = document.createElement('div');
   box.id = 'lobby';
@@ -31,7 +31,9 @@ export function showLobby(root: HTMLElement, apiBase: string, search: string): P
     'gap:10px;padding:16px;box-sizing:border-box;overflow:auto;text-align:center;overflow-wrap:anywhere;' +
     'background:rgba(10,12,16,0.85);color:#f2f4f8;font:14px/1.4 system-ui,sans-serif;z-index:5';
   const urlToken = q.get('token');
-  if (urlToken) store.setToken(urlToken, null);
+  if (urlToken) await store.setToken(urlToken, null);
+  // Read before the form exists, so a late value never overwrites what the player types.
+  const storedEmail = await store.email();
   const email = document.createElement('input');
   email.type = 'email';
   email.name = 'email';
@@ -41,7 +43,7 @@ export function showLobby(root: HTMLElement, apiBase: string, search: string): P
   email.spellcheck = false;
   email.placeholder = 'you@example.com';
   email.setAttribute('aria-label', 'Email');
-  email.value = store.email();
+  email.value = storedEmail;
   // 16px text: iOS Safari zooms into a focused field with smaller text.
   email.style.cssText =
     'width:320px;max-width:100%;box-sizing:border-box;padding:8px;min-height:44px;font:inherit;font-size:16px;' +
@@ -112,9 +114,9 @@ export function showLobby(root: HTMLElement, apiBase: string, search: string): P
       if (!addr) throw new Error('Enter a valid email, like you@example.com.');
       email.value = addr;
       const renew = (): Promise<string> => signInWithEmail(apiBase, addr);
-      const stored = store.token();
-      if (stored && store.email() === addr) return new MatchApi(apiBase, stored, renew);
-      store.clearToken();
+      const stored = await store.token();
+      if (stored && (await store.email()) === addr) return new MatchApi(apiBase, stored, renew);
+      await store.clearToken();
       status.textContent = 'Signing in…';
       return new MatchApi(apiBase, await renew(), renew);
     };
