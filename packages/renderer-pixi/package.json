@@ -1,0 +1,20 @@
+{
+  "name": "@repo/renderer-pixi",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check-types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@repo/contract": "workspace:*",
+    "pixi.js": "8.23.0"
+  },
+  "devDependencies": {
+    "@repo/engine": "workspace:*",
+    "typescript": "^5.9.3"
+  }
+}
