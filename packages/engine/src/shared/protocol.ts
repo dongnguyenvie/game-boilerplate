@@ -1,6 +1,6 @@
 // Worker messages (§8.4), discriminated on `t`. M2 implements the tier-A subset; the tier-B messages
 // are typed now so the worker and host switch on one union.
-import type { NetConfig, NetInfo } from '../net/net-types';
+import type { NetConfig, NetDebugOp, NetDebugReply, NetInfo } from '../net/net-types';
 import type { SabLayout } from './sab-layout';
 
 export interface ContractInfo {
@@ -24,6 +24,8 @@ export type ToWorker =
   | { t: 'net-reconnect'; url: string; ticket: Uint8Array }
   | { t: 'input'; words: Uint32Array; count: number; cam: Float32Array }
   | { t: 'return'; buf: ArrayBuffer }
+  /** Agent debug (docs/debug.md); answered by a `net-debug` with the same `id`. */
+  | { t: 'net-debug'; id: number; op: NetDebugOp }
   | { t: 'stop' };
 
 export type FromWorker =
@@ -39,4 +41,5 @@ export type FromWorker =
   | { t: 'frame'; buf: ArrayBuffer; tick: number; eventCount: number }
   | { t: 'epoch'; epochMs: number; epochTick: number }
   | { t: 'net'; info: NetInfo }
+  | { t: 'net-debug'; id: number; reply: NetDebugReply }
   | { t: 'fatal'; message: string; stack: string };

@@ -1,10 +1,10 @@
 // One tick of the worker pipeline over the wasm `Sim` (§8.4). Used by the worker (A/B) and the
 // inline host (D).
 import { C, Event } from '@repo/contract';
-import { loadSimWasm, type SimHandle, type SimWasmModule } from '@repo/sim-wasm';
+import { loadSimWasm, type NetSimHandle, type SimHandle, type SimWasmModule } from '@repo/sim-wasm';
 
 import { NetClient } from '../net/net-client';
-import type { NetConfig, NetListener } from '../net/net-types';
+import type { NetConfig, NetDebugOp, NetDebugReply, NetListener } from '../net/net-types';
 
 export interface SimConfig {
   seed: number;
@@ -27,11 +27,14 @@ export class SimRunner {
   private events!: Uint32Array;
   private statics!: Uint8Array;
   private readonly net: NetClient | null;
+  /** Online only: `sim` as a `NetSim`. */
+  private readonly netSim: NetSimHandle | null;
 
-  private constructor(module: SimWasmModule, sim: SimHandle, net: NetClient | null) {
+  private constructor(module: SimWasmModule, sim: SimHandle, net: NetClient | null, netSim: NetSimHandle | null) {
     this.module = module;
     this.sim = sim;
     this.net = net;
+    this.netSim = netSim;
     this.memory = module.memory();
     this.slotBytes = sim.snapshot_len();
     this.staticBytes = sim.static_len();
@@ -42,7 +45,7 @@ export class SimRunner {
   static async create(cfg: SimConfig, onNet?: NetListener): Promise<SimRunner> {
     const module = await loadSimWasm();
     if (!cfg.net) {
-      return new SimRunner(module, module.createSim(cfg.seed, cfg.tickHz, cfg.decoCount, cfg.botMask), null);
+      return new SimRunner(module, module.createSim(cfg.seed, cfg.tickHz, cfg.decoCount, cfg.botMask), null, null);
     }
     const sim = module.createNetSim(cfg.net.maxPredict ?? 0);
     const net = new NetClient(sim, module.memory(), {
@@ -51,7 +54,7 @@ export class SimRunner {
       fingerprintHi: module.netFingerprintHi(),
       onInfo: onNet ?? ((): void => {}),
     });
-    const runner = new SimRunner(module, sim, net);
+    const runner = new SimRunner(module, sim, net, sim);
     net.connect();
     return runner;
   }
@@ -125,6 +128,21 @@ export class SimRunner {
   /** Online: reconnect the same session (the room resumes it or sends full state). */
   netReconnect(url: string, ticket: Uint8Array): void {
     this.net?.reconnect(url, ticket);
+  }
+
+  /** Agent debug (docs/debug.md): the last desync dump, or a forced desync. Offline: null. */
+  netDebug(op: NetDebugOp): NetDebugReply {
+    const s = this.netSim;
+    if (!s) return null;
+    if (op === 'nudge') return s.debug_nudge();
+    if (s.desync_count() === 0) return null;
+    return {
+      count: s.desync_count(),
+      tick: s.desync_tick(),
+      clientHash: s.desync_client_hash(),
+      serverHash: s.desync_server_hash(),
+      state: s.desync_state(),
+    };
   }
 
   dispose(): void {

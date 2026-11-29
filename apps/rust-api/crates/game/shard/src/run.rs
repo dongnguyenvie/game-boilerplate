@@ -263,6 +263,9 @@ impl Shard {
         while let Some(parts) = self.rooms[i].retired() {
             self.send(Effect::DropSession(parts));
         }
+        if let Some(d) = self.rooms[i].desync_state() {
+            self.send(Effect::Desync(d));
+        }
     }
 
     /// `try_send`, or park in the retry array.

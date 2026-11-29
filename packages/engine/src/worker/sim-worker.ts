@@ -155,6 +155,12 @@ scope.onmessage = (e: MessageEvent<ToWorker>): void => {
     case 'return':
       pool?.giveBack(msg.buf);
       break;
+    case 'net-debug': {
+      const reply = simRunner?.netDebug(msg.op) ?? null;
+      const state = reply !== null && typeof reply === 'object' ? [reply.state.buffer] : [];
+      scope.postMessage({ t: 'net-debug', id: msg.id, reply } satisfies FromWorker, state);
+      break;
+    }
     case 'stop':
       sched?.stop();
       break;

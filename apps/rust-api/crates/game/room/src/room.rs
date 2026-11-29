@@ -12,6 +12,7 @@ use rb_sim_world::{PLAYERS, World, WorldConfig, WorldError};
 use crate::applied::AppliedRing;
 use crate::arena::FrameArena;
 use crate::config::RoomConfig;
+use crate::desync::{DesyncState, KeptStates};
 use crate::effect::{MatchResult, RoomEffect};
 use crate::player::{JoinRequest, Link, Player, SessionParts};
 use crate::sync_mode::SyncState;
@@ -149,6 +150,8 @@ pub struct Room {
     bots_live: u8,
     /// Open rooms: the last `RoomEffect::Seats` sent.
     seats_sent: Option<u8>,
+    /// Agent debug: states at hash ticks for a desync dump (`cfg.keep_states`).
+    kept: KeptStates,
 }
 
 impl Room {
@@ -163,7 +166,15 @@ impl Room {
             connected_mask: cfg.bots,
             ..cfg.mode.world
         })?;
-        let state_buf = Vec::with_capacity(world.state_size_max() as usize);
+        let state_size = world.state_size_max() as usize;
+        let state_buf = Vec::with_capacity(state_size);
+        let kept = KeptStates::new(
+            cfg.keep_states,
+            state_size,
+            cfg.match_id,
+            cfg.mode.id,
+            cfg.seed,
+        );
         let applied = AppliedRing::new(TickInputs::from_world(&world));
         let sync = SyncState::for_mode(cfg.mode, world.config().projectile_cap);
         let mut room = Room {
@@ -187,6 +198,7 @@ impl Room {
             sync,
             bots_live: cfg.bots,
             seats_sent: None,
+            kept,
         };
         room.effects.push(RoomEffect::Started);
         Ok(room)
@@ -429,6 +441,7 @@ impl Room {
         self.applied.push(&cur);
         if t.is_multiple_of(u32::from(self.cfg.hash_every)) {
             self.hashes.push(t, self.world.state_hash());
+            self.kept.save(t, self.cfg.hash_every, &self.world);
         }
 
         // 6. Match end.
@@ -538,6 +551,9 @@ impl Room {
                                 slot: s as u8,
                                 tick: r.tick,
                             });
+                            if let Some(server) = self.hashes.get(r.tick) {
+                                self.kept.capture(s as u8, r.tick, r.client_hash, server);
+                            }
                         }
                     }
                 }
@@ -772,6 +788,12 @@ impl Room {
 
     pub fn effect_sent(&mut self) {
         self.effects.pop();
+    }
+
+    /// Agent debug: the room's state at a client's desync tick, once per room
+    /// (`RoomConfig::keep_states`); the shard forwards it as `Effect::Desync`.
+    pub fn desync_state(&mut self) -> Option<Box<DesyncState>> {
+        self.kept.take()
     }
 
     /// One retired session per call; the shard forwards it as `Effect::DropSession`.

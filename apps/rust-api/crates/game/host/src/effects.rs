@@ -116,6 +116,10 @@ fn handle(host: &Arc<HostState>, e: Effect) {
             drop(room);
         }
         Effect::DropSession(parts) => drop(parts),
+        Effect::Desync(d) => {
+            tracing::warn!(match_id = %d.match_id, slot = d.slot, tick = d.tick, bytes = d.state.len(), "desync state kept for /debug/desyncs");
+            host.desyncs.push(d);
+        }
         Effect::JoinFailed { why, mut req, .. } => {
             let code = match why {
                 RoomJoinError::Closed => RejectCode::MatchEnded,

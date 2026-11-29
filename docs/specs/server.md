@@ -617,6 +617,7 @@ pub struct RoomConfig {
     pub empty_close_ticks: u32,            // no connected player this long → close (30 s)
     pub kick_after_drop_ticks: u32,        // continuous outbox drops → Kick{SlowConsumer} (2 s)
     pub arena_bytes: u32,                  // FrameArena capacity (64 KiB relay, 256 KiB sync)
+    pub keep_states: u8,                   // agent-debug: states kept at hash ticks for a desync dump (0; 8 in a feature build; relay only)
 }
 
 pub trait Outbox: Send {
@@ -665,7 +666,8 @@ pub struct MatchResult { pub match_id: MatchId, pub mode: u16, pub end_tick: u32
    - `Inbound::Input(p)`: lead sample `deadline_us(p.newest_tick) − p.recv_us` into `LeadWindow` (32 samples);
      for each frame tick `ft`: `ft ≤ last_applied_tick` → `late += 1`; `ft > t + 64` → `early += 1`, ignore;
      else `InputBuffer::put(ft, frame)` (later duplicates ignored). `ack_tick` stored.
-   - `Inbound::Resync(r)`: `needs_state = true`; Desync → `RoomEffect::Desync` (rate-limited to 1 per slot per 10 s).
+   - `Inbound::Resync(r)`: `needs_state = true`; Desync → `RoomEffect::Desync` (rate-limited to 1 per slot per 10 s); with `keep_states` > 0 (an `agent-debug`
+     build) the room also fills its one desync dump with its state of `r.tick` (`docs/debug.md`).
    - `Inbound::Leave`: disconnect the slot now.
    - `input.is_abandoned()` (reader ended): disconnect the slot.
 2. `t = world.tick_count() + 1`. Build `TickInputs` on the stack: queued system commands (≤ 3, rest wait), then for
@@ -673,7 +675,8 @@ pub struct MatchResult { pub match_id: MatchId, pub mode: u16, pub end_tick: u32
 3. `to_commands` (`SysCmd` → `Command::join(slot, false)` / `Command::leave(slot)`, inputs →
    `InputFrame::to_command`) → `world.apply(&cmds[..n]); world.tick();`
 4. `applied.push(t, inputs)` and `encode_tick_block(&inputs, &applied.prev)` stored with it.
-5. `t % hash_every == 0` → `hashes.push(t, world.state_hash())`.
+5. `t % hash_every == 0` → `hashes.push(t, world.state_hash())`; with `keep_states` > 0 also `world.save_into` into
+   the kept buffer of that tick.
 6. `t == mode.match_ticks` → scores = `world.players().kills` per slot, winner = the highest score (a tie means
    no winner) → `RoomEffect::MatchEnded` pending, status `Ending { until_tick: t + 2 s }` (`MatchEvent::Ended` to
    everyone, outboxes dropped at `until_tick`, then `Closed`). A player's `Ended` goes right after its frame of
@@ -795,6 +798,7 @@ pub enum Effect {
     DropSession(SessionParts),
     JoinFailed { match_id: MatchId, session: SessionId, why: RoomJoinError, req: JoinRequest },
     Stopped { shard: u16 },   // the shard thread left its loop (after Drain or Shutdown)
+    Desync(Box<DesyncState>), // agent-debug: a room's state at a desync tick (`docs/debug.md`)
 }
 pub struct TickClock { epoch: Instant }
 impl TickClock { pub fn new(epoch: Instant) -> Self; pub fn now_us(&self) -> u64; }
@@ -941,7 +945,7 @@ Deps: sim, room, shard, net, ticket, `tokio`, `async-trait`, `bytes`, `rtrb`, `c
 | `src/effects.rs` | pump (`spawn_blocking`) + dispatcher |
 | `src/heartbeat.rs` | `ServerStatus` every 2 s |
 | `src/metrics.rs` | per-shard aggregation, Prometheus text |
-| `src/admin.rs` | minimal HTTP/1.1: `GET /metrics`, `/healthz`, `/readyz` (D7); with `HostConfig.debug` (an `agent-debug` build), `/debug/logs` and `/debug/rooms` (`docs/debug.md`) |
+| `src/admin.rs` | minimal HTTP/1.1: `GET /metrics`, `/healthz`, `/readyz` (D7); with `HostConfig.debug` (an `agent-debug` build), `/debug/logs`, `/debug/rooms` and `/debug/desyncs` (`docs/debug.md`) |
 | `src/drain.rs` | `Draining` flag, shutdown sequence |
 
 ```rust
@@ -1193,7 +1197,8 @@ Rules:
   input, own input included: the server may have replaced a late own input with repeat-last).
 - A confirmed tick older than `predicted_tick − RING` cannot happen (stall rule); if it does → resync.
 - Hash check: after `reconcile`, for each server hash `(h, hash)` with `h ≤ confirmed_tick`: compare `hash_at(h)`;
-  mismatch → `ResyncRequest{Desync, h, client_hash}`.
+  mismatch → `ResyncRequest{Desync, h, client_hash}`, and the session copies `world_at(h)` into its desync dump
+  (`ClientSession::desync`, `docs/debug.md`).
 - Render: the snapshot writer reads `world` (predicted). Optional visual smoothing of remote-avatar corrections
   (error offset decaying over 100 ms) lives in `bins/wasm`, chunk C14.
 - Cost: `step` = `apply + tick + copy_from` (≤ 0.25 ms arena8); `reconcile` ≤ window × that (≤ 4 ms worst, in the

@@ -6,7 +6,10 @@ export type { SimConfig } from './shared/sim-runner';
 export {
   NetState,
   NET_STATS_FIELDS,
+  type DesyncDump,
   type NetConfig,
+  type NetDebugOp,
+  type NetDebugReply,
   type NetInfo,
   type NetListener,
   type NetStats,

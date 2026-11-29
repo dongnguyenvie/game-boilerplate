@@ -179,6 +179,21 @@ pub struct ClientSession {
     lead_from: u32,
     out: Vec<u8>,
     stats: NetStats,
+    desync: DesyncDump,
+}
+
+/// The client's side of the last desync: its state at the tick whose hash the room disagreed
+/// with (`docs/debug.md`). The room keeps its side in an agent debug build; `state_diff` compares
+/// the two.
+#[derive(Debug, Default)]
+pub struct DesyncDump {
+    /// Desyncs seen; 0: `state` is empty.
+    pub count: u32,
+    pub tick: u32,
+    pub client_hash: u64,
+    pub server_hash: u64,
+    /// `World::save_into` bytes after `tick`; reserved when the first state loads.
+    pub state: Vec<u8>,
 }
 
 impl ClientSession {
@@ -208,6 +223,7 @@ impl ClientSession {
             lead_from: 0,
             out: Vec::with_capacity(OUTBOX_CAP),
             stats: NetStats::default(),
+            desync: DesyncDump::default(),
         }
     }
 
@@ -247,6 +263,20 @@ impl ClientSession {
 
     pub fn state(&self) -> &ClientState {
         &self.state
+    }
+
+    /// Agent debug: makes this client's state differ from the room's (`World::debug_nudge`); the
+    /// next checked hash reports a desync and the resync repairs it. False without a predictor.
+    pub fn debug_nudge(&mut self) -> bool {
+        self.predictor
+            .as_mut()
+            .map(Predictor::debug_nudge)
+            .is_some()
+    }
+
+    /// The last desync (`count` 0: none yet).
+    pub fn desync(&self) -> &DesyncDump {
+        &self.desync
     }
 
     pub fn stats(&self) -> &NetStats {
@@ -480,6 +510,8 @@ impl ClientSession {
             None => match World::new(cfg) {
                 Ok(mut world) => {
                     let ok = world.load(state).is_ok();
+                    let size = world.state_size_max() as usize;
+                    self.desync.state.reserve(size);
                     self.predictor = Some(Predictor::new(world, self.welcome.slot, max_predict));
                     ok
                 }
@@ -597,7 +629,15 @@ impl ClientSession {
             self.request_resync(ResyncReason::Gap, confirmed, 0);
             return Ok(());
         }
-        if let Some((tick, mine)) = self.hashes.check(confirmed, |t| p.hash_at(t)) {
+        if let Some((tick, mine, theirs)) = self.hashes.check(confirmed, |t| p.hash_at(t)) {
+            if let Some(w) = p.world_at(tick) {
+                let d = &mut self.desync;
+                w.save_into(&mut d.state);
+                d.count += 1;
+                d.tick = tick;
+                d.client_hash = mine;
+                d.server_hash = theirs;
+            }
             self.request_resync(ResyncReason::Desync, tick, mine);
             return Ok(());
         }

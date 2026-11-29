@@ -143,18 +143,25 @@ impl World {
     /// layout of `save_into`; `load` reads it back (checkpoint.rs).
     pub(crate) fn walk(&self, s: &mut impl WordSink) {
         let w = &self.parts;
+        s.field("tick");
         s.word(w.tick);
+        // The config words: `state_diff` builds the world from them.
+        s.field("config");
         s.word(w.cfg.seed as u32);
         s.word((w.cfg.seed >> 32) as u32);
         s.word(w.cfg.tick_hz);
         s.word(w.cfg.deco_count);
         s.word(w.cfg.projectile_cap);
+        s.field("rng_respawn");
         s.words(&w.rng_respawn.state());
+        s.field("rng_bots");
         s.words(&w.rng_bots.state());
         w.players.walk(s);
         w.projectiles.walk(s);
         w.decos.walk(s);
+        s.field("cmds_rejected");
         s.word(w.cmds_rejected);
+        s.field("shots_dropped");
         s.word(w.shots_dropped);
     }
 
@@ -218,6 +225,13 @@ impl World {
 
     pub fn events_dropped(&self) -> u32 {
         self.parts.events.dropped
+    }
+
+    /// Agent debug's forced desync (`docs/debug.md`): adds one to `cmds_rejected`, a hashed
+    /// counter no rule reads, so the state hash changes and the game does not.
+    pub fn debug_nudge(&mut self) {
+        let w = &mut self.parts;
+        w.cmds_rejected = w.cmds_rejected.wrapping_add(1);
     }
 
     pub fn cmds_rejected(&self) -> u32 {

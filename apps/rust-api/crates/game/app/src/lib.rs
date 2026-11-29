@@ -89,7 +89,11 @@ pub async fn build(cfg: &GameConfig) -> Result<(HostConfig, Providers), AppError
         admin_bind: cfg.admin_bind,
         shards,
         modes: modes::MODES,
-        room_defaults: RoomDefaults::default(),
+        room_defaults: RoomDefaults {
+            // Agent debug: rooms keep states for `/debug/desyncs` (`docs/debug.md`).
+            keep_states: if cfg!(feature = "agent-debug") { 8 } else { 0 },
+            ..RoomDefaults::default()
+        },
         drain_grace: cfg.drain_grace,
         debug: observe::debug_logs(),
     };

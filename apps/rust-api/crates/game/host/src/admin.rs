@@ -1,5 +1,6 @@
 //! Minimal HTTP/1.1 (D7): `GET /metrics`, `/healthz`, `/readyz`. No HTTP crate.
-//! With [`DebugLogs`] set (agent debug builds, `docs/debug.md`), also `/debug/logs` and `/debug/rooms`.
+//! With [`DebugLogs`] set (agent debug builds, `docs/debug.md`), also `/debug/logs`, `/debug/rooms`
+//! and `/debug/desyncs`.
 
 use std::fmt::Write as _;
 use std::net::SocketAddr;
@@ -165,6 +166,10 @@ async fn one(mut s: TcpStream, h: &HostState) -> std::io::Result<()> {
             )
         }
         ("GET", "/debug/rooms", Some(_)) => ("200 OK", "application/json", rooms_json(h)),
+        ("GET", "/debug/desyncs", Some(_)) => {
+            let m = param(query, "match_id").filter(|m| !m.is_empty());
+            ("200 OK", "application/json", h.desyncs.json(m.as_deref()))
+        }
         _ => match (method, path) {
             ("GET", "/metrics") => ("200 OK", "text/plain; version=0.0.4", h.metrics.render()),
             ("GET", "/healthz") => ("200 OK", "text/plain", "ok\n".to_owned()),

@@ -352,4 +352,33 @@ impl NetSim {
             .world()
             .map_or(0, |w| (w.state_hash() >> 32) as u32)
     }
+
+    /// Desyncs this session saw (agent debug, `docs/debug.md`); 0: the `desync_*` calls are empty.
+    pub fn desync_count(&self) -> u32 {
+        self.session.desync().count
+    }
+
+    pub fn desync_tick(&self) -> u32 {
+        self.session.desync().tick
+    }
+
+    /// Hex, 16 digits.
+    pub fn desync_client_hash(&self) -> String {
+        format!("{:016x}", self.session.desync().client_hash)
+    }
+
+    /// Hex, 16 digits.
+    pub fn desync_server_hash(&self) -> String {
+        format!("{:016x}", self.session.desync().server_hash)
+    }
+
+    /// The client's `save_into` state after `desync_tick` (a copy).
+    pub fn desync_state(&self) -> Vec<u8> {
+        self.session.desync().state.clone()
+    }
+
+    /// Forces a desync (agent debug): the next checked hash differs. False before the first state.
+    pub fn debug_nudge(&mut self) -> bool {
+        self.session.debug_nudge()
+    }
 }

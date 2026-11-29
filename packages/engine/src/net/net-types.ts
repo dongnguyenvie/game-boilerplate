@@ -77,6 +77,22 @@ export interface NetInfo {
 
 export type NetListener = (info: NetInfo) => void;
 
+/** Agent debug (docs/debug.md): the client's side of its last desync. */
+export interface DesyncDump {
+  /** Desyncs this session saw. */
+  count: number;
+  tick: number;
+  /** Hex, 16 digits. */
+  clientHash: string;
+  serverHash: string;
+  /** `World::save_into` bytes after `tick`. */
+  state: Uint8Array;
+}
+
+/** `desync`: the last dump (null: none); `nudge`: force one (true once a state is loaded). */
+export type NetDebugOp = 'desync' | 'nudge';
+export type NetDebugReply = DesyncDump | boolean | null;
+
 /** What the page passes in `SimConfig.net` (structured-cloneable: it goes to the worker). */
 export interface NetConfig {
   url: string;

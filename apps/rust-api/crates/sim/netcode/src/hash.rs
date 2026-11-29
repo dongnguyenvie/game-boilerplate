@@ -58,12 +58,12 @@ impl HashCheck {
     }
 
     /// Removes every entry with tick ≤ `confirmed` and returns the first whose hash `local`
-    /// disagrees with: `(tick, client_hash)`. A tick `local` no longer knows is skipped.
+    /// disagrees with: `(tick, client_hash, server_hash)`. A tick `local` no longer knows is skipped.
     pub fn check(
         &mut self,
         confirmed: u32,
         local: impl Fn(u32) -> Option<u64>,
-    ) -> Option<(u32, u64)> {
+    ) -> Option<(u32, u64, u64)> {
         let mut bad = None;
         let mut keep = 0;
         for i in 0..self.len {
@@ -77,7 +77,7 @@ impl HashCheck {
                 && let Some(mine) = local(tick)
                 && mine != hash
             {
-                bad = Some((tick, mine));
+                bad = Some((tick, mine, hash));
             }
         }
         self.len = keep;

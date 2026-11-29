@@ -72,6 +72,19 @@ export interface InputRequest {
   ms?: number;
 }
 
+/** The client's side of its last desync (docs/debug.md); the game server keeps the other side. */
+export interface DesyncReport {
+  matchId: string | null;
+  me: number;
+  /** Desyncs this session saw. */
+  count: number;
+  tick: number;
+  clientHash: string;
+  serverHash: string;
+  /** The client's `World::save_into` bytes after `tick`, base64. */
+  state: string;
+}
+
 /** What boot hands over once the engine exists; read lazily. */
 export interface EngineLink {
   engine: Engine;
@@ -148,6 +161,28 @@ function state(): AgentState {
     net: lastNet ? { state: NET_NAMES[lastNet.state] ?? String(lastNet.state), wsClose: lastNet.wsClose } : null,
     players,
     perf: c ? { ...c.perf } : null,
+  };
+}
+
+function base64(b: Uint8Array): string {
+  let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+
+/** Online: the last desync this client saw, or null. */
+async function desync(): Promise<DesyncReport | null> {
+  if (!link) return null;
+  const r = await link.engine.netDebug('desync');
+  if (r === null || typeof r !== 'object') return null;
+  return {
+    matchId: link.matchId,
+    me: link.me,
+    count: r.count,
+    tick: r.tick,
+    clientHash: r.clientHash,
+    serverHash: r.serverHash,
+    state: base64(r.state),
   };
 }
 
@@ -230,6 +265,9 @@ export function install(): void {
       return true;
     },
     ready,
+    desync,
+    /** Online: makes this client's state differ from the room's, so the next hash check reports a desync. */
+    desyncNow: async (): Promise<boolean> => (await link?.engine.netDebug('nudge')) === true,
   };
   Object.assign(window, { __agent: api });
   push('info', 'console', `agent debug v${AGENT_API_VERSION} on ${location.href}`);

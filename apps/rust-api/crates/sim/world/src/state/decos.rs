@@ -184,16 +184,27 @@ impl Decos {
 
     /// Each array; `ranges` follows from `count`.
     pub(crate) fn walk(&self, h: &mut impl WordSink) {
+        h.field("decos.x");
         h.floats(&self.x);
+        h.field("decos.y");
         h.floats(&self.y);
+        h.field("decos.vx");
         h.floats(&self.vx);
+        h.field("decos.vy");
         h.floats(&self.vy);
+        h.field("decos.rot");
         h.floats(&self.rot);
+        h.field("decos.spin");
         h.floats(&self.spin);
+        h.field("decos.phase");
         h.floats(&self.phase);
+        h.field("decos.bob_w");
         h.floats(&self.bob_w);
+        h.field("decos.z");
         h.floats(&self.z);
+        h.field("decos.kind");
         h.bytes(&self.kind);
+        h.field("decos.tint");
         h.words(&self.tint);
     }
 }

@@ -5,6 +5,7 @@
 mod admin;
 mod admission;
 mod builder;
+mod desyncs;
 mod drain;
 mod effects;
 mod heartbeat;
@@ -51,7 +52,8 @@ pub struct HostConfig {
     pub modes: &'static [ModeSpec],
     pub room_defaults: RoomDefaults,
     pub drain_grace: Duration,
-    /// Turns on `/debug/logs` and `/debug/rooms` on the admin port (`docs/debug.md`).
+    /// Turns on `/debug/logs`, `/debug/rooms` and `/debug/desyncs` on the admin port
+    /// (`docs/debug.md`).
     pub debug: Option<Arc<dyn DebugLogs>>,
 }
 
@@ -141,6 +143,7 @@ pub async fn run(
         directory_ok: AtomicBool::new(false),
         open_rooms,
         debug: cfg.debug,
+        desyncs: desyncs::Desyncs::default(),
     });
     let (stop_tx, stop_rx) = tokio::sync::watch::channel(false);
 
