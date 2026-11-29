@@ -61,27 +61,48 @@ impl Players {
     }
 
     pub(crate) fn walk(&self, h: &mut impl WordSink) {
+        h.field("players.x");
         h.floats(&self.x);
+        h.field("players.y");
         h.floats(&self.y);
+        h.field("players.vx");
         h.floats(&self.vx);
+        h.field("players.vy");
         h.floats(&self.vy);
+        h.field("players.aim");
         h.floats(&self.aim);
+        h.field("players.hp");
         h.words(&self.hp);
+        h.field("players.flags");
         h.words(&self.flags);
+        h.field("players.cooldown");
         h.words(&self.cooldown);
+        h.field("players.respawn");
         h.words(&self.respawn);
+        h.field("players.invuln");
         h.words(&self.invuln);
+        h.field("players.kills");
         h.words(&self.kills);
+        h.field("players.deaths");
         h.words(&self.deaths);
+        h.field("players.generation");
         h.halves(&self.generation);
+        h.field("players.teleport");
         h.word(u32::from(self.teleport));
+        h.field("players.joined");
         h.word(u32::from(self.joined));
+        // 4 words per player: head, buttons, move_xy, aim.
+        h.field("players.input");
         for c in &self.input {
             h.words(&[c.head, c.buttons, c.move_xy, c.aim]);
         }
+        h.field("players.bot_timer");
         h.words(&self.bot_timer);
+        h.field("players.bot_target");
         h.bytes(&self.bot_target);
+        h.field("players.bot_wx");
         h.floats(&self.bot_wx);
+        h.field("players.bot_wy");
         h.floats(&self.bot_wy);
     }
 }

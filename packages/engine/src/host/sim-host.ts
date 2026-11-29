@@ -3,6 +3,7 @@ import type { FrameView, StaticView } from '@repo/contract';
 
 import type { FrameSource } from '../frame/frame-source';
 import type { CommandSink } from '../input/input-sampler';
+import type { NetDebugOp, NetDebugReply } from '../net/net-types';
 import type { ContractInfo } from '../shared/protocol';
 
 export interface InputSink extends CommandSink {
@@ -27,5 +28,7 @@ export interface SimHost {
   stepTicks?(n: number): void;
   /** Online: a new socket and ticket for the running session. */
   netReconnect(url: string, ticket: Uint8Array): void;
+  /** Agent debug (docs/debug.md): the sim's desync dump, or a forced desync. */
+  netDebug(op: NetDebugOp): Promise<NetDebugReply>;
   dispose(): void;
 }

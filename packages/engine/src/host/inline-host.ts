@@ -5,7 +5,7 @@ import { StaticView, type FrameView } from '@repo/contract';
 import { SimClock } from '../clock/sim-clock';
 import { RingSource } from '../frame/ring-source';
 import { InputRingWriter } from '../shared/input-ring';
-import type { NetListener } from '../net/net-types';
+import type { NetDebugOp, NetDebugReply, NetListener } from '../net/net-types';
 import type { ContractInfo } from '../shared/protocol';
 import { RingPipeline } from '../shared/ring-pipeline';
 import { WorkerFlag, computeSabLayout, writeCullRect, type SabLayout } from '../shared/sab-layout';
@@ -91,6 +91,10 @@ export class InlineHost implements SimHost {
 
   netReconnect(url: string, ticket: Uint8Array): void {
     this.runner.netReconnect(url, ticket);
+  }
+
+  netDebug(op: NetDebugOp): Promise<NetDebugReply> {
+    return Promise.resolve(this.runner.netDebug(op));
   }
 
   dispose(): void {

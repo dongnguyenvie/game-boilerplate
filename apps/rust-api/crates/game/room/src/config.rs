@@ -36,6 +36,9 @@ pub struct RoomDefaults {
     pub empty_close_ms: u32,
     pub kick_after_drop_ms: u32,
     pub arena_bytes: u32,
+    /// Agent debug builds only (`docs/debug.md`): states kept at hash ticks for a desync dump; 0
+    /// off.
+    pub keep_states: u8,
 }
 
 impl Default for RoomDefaults {
@@ -49,6 +52,7 @@ impl Default for RoomDefaults {
             empty_close_ms: 30_000,
             kick_after_drop_ms: 2_000,
             arena_bytes: 64 * 1024,
+            keep_states: 0,
         }
     }
 }
@@ -72,6 +76,8 @@ pub struct RoomConfig {
     pub empty_close_ticks: u32,
     pub kick_after_drop_ticks: u32,
     pub arena_bytes: u32,
+    /// `RoomDefaults::keep_states`; a state-sync room keeps none (its clients have no world).
+    pub keep_states: u8,
 }
 
 impl RoomConfig {
@@ -105,6 +111,10 @@ impl RoomConfig {
             arena_bytes: match mode.net {
                 NetMode::Relay => d.arena_bytes,
                 NetMode::StateSync => d.arena_bytes.saturating_mul(4),
+            },
+            keep_states: match mode.net {
+                NetMode::Relay => d.keep_states,
+                NetMode::StateSync => 0,
             },
         }
     }

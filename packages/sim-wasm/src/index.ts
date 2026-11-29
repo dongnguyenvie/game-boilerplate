@@ -31,5 +31,6 @@ async function load(): Promise<SimWasmModule> {
     contractVersion: () => raw.contract_version(),
     fingerprintLo: () => raw.contract_fingerprint_lo() >>> 0,
     fingerprintHi: () => raw.contract_fingerprint_hi() >>> 0,
+    stateDiff: (a: Uint8Array, b: Uint8Array) => raw.state_diff(a, b),
   };
 }

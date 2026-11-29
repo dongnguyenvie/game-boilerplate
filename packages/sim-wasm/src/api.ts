@@ -35,6 +35,16 @@ export interface NetSimHandle extends SimHandle {
   net_stats_ptr(): number;
   net_state(): number;
   net_slot(): number;
+  /** Agent debug (docs/debug.md): desyncs seen; 0 = the `desync_*` calls are empty. */
+  desync_count(): number;
+  desync_tick(): number;
+  /** Hex, 16 digits. */
+  desync_client_hash(): string;
+  desync_server_hash(): string;
+  /** The client's state bytes after `desync_tick()` (a copy). */
+  desync_state(): Uint8Array;
+  /** Forces a desync: the next checked hash differs. False before the first state. */
+  debug_nudge(): boolean;
 }
 
 export interface SimWasmModule {
@@ -48,6 +58,8 @@ export interface SimWasmModule {
   contractVersion(): number;
   fingerprintLo(): number;
   fingerprintHi(): number;
+  /** Field-by-field difference of two saved states, one line per differing word. */
+  stateDiff(a: Uint8Array, b: Uint8Array): string;
 }
 
 /** The raw wasm-bindgen module (`pkg/sim.js`) as `index.ts` uses it. */
@@ -65,4 +77,5 @@ export interface SimWasmRaw {
   contract_version(): number;
   contract_fingerprint_lo(): number;
   contract_fingerprint_hi(): number;
+  state_diff(a: Uint8Array, b: Uint8Array): string;
 }

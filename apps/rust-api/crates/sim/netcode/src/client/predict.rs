@@ -262,6 +262,22 @@ impl Predictor {
         n
     }
 
+    /// `World::debug_nudge` on the current world and every saved one, so a rollback keeps it.
+    pub fn debug_nudge(&mut self) {
+        self.world.debug_nudge();
+        for (w, &t) in self.saved.iter_mut().zip(&self.saved_tick) {
+            if t != u32::MAX {
+                w.debug_nudge();
+            }
+        }
+    }
+
+    /// The state after `tick`, if it is still in the ring.
+    pub fn world_at(&self, tick: u32) -> Option<&World> {
+        let r = self.ring_index(tick);
+        (self.saved_tick[r] == tick).then(|| &self.saved[r])
+    }
+
     /// `state_hash()` after `tick`, if it is still in the ring.
     pub fn hash_at(&self, tick: u32) -> Option<u64> {
         let r = self.ring_index(tick);

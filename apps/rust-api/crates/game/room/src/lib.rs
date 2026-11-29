@@ -6,6 +6,7 @@
 mod applied;
 mod arena;
 mod config;
+mod desync;
 mod effect;
 mod jitter;
 mod outbox;
@@ -17,6 +18,7 @@ mod sync_mode;
 pub use applied::AppliedRing;
 pub use arena::FrameArena;
 pub use config::{ModeSpec, RoomConfig, RoomDefaults};
+pub use desync::DesyncState;
 pub use effect::{MatchResult, RoomEffect};
 pub use jitter::{InputBuffer, LeadWindow};
 pub use outbox::{Outbox, OutboxError};

@@ -205,6 +205,16 @@ impl Sim {
     }
 }
 
+/// Field-by-field difference of two `save_into` states as text, one line per word
+/// (`rb_sim_world::state_diff`, `docs/debug.md`).
+#[wasm_bindgen]
+pub fn state_diff(a: &[u8], b: &[u8]) -> String {
+    match rb_sim_world::state_diff(a, b) {
+        Ok(d) => d.to_string(),
+        Err(e) => format!("error: {e:?}\n"),
+    }
+}
+
 #[wasm_bindgen]
 pub fn contract_version() -> u32 {
     registry::RENDER_CONTRACT_VERSION

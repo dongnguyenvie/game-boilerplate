@@ -1,7 +1,8 @@
 # Agent debug
 
 A JSON debug surface for coding agents (and people): what the client is doing, what it logged, and a way to
-drive the local player, without reading pixels; and on the game server, its rooms and recent logs. Not built
+drive the local player, without reading pixels; on the game server, its rooms and recent logs; and on a desync,
+both states and the fields that differ. Not built
 yet: the API side (a trace id from the page through the API, its log ring).
 
 ## When it is there
@@ -35,6 +36,9 @@ Opens the page in headless Chrome (Playwright), waits for the first frame, runs 
 | `screenshot.png` | the page at the end                                                            |
 | `server-rooms.json` | with `--game`/`--game-admin`: the node's `/debug/rooms`                     |
 | `server-logs.jsonl` | with `--game`/`--game-admin`: the node's `/debug/logs` of this match (its id)  |
+| `desync-client.bin`, `desync-server.bin` | with `--game`, after a desync: the client's and the room's `World::save_into` state of the tick |
+| `desync.json`       | the two reports without the state (tick, slot, both hashes)                  |
+| `desync-diff.txt`   | `state_diff(client, server)`: which fields differ                            |
 
 ```sh
 pnpm --filter web dev                       # in another terminal
@@ -60,6 +64,27 @@ ws on `localhost:7100` (7000 is macOS's AirPlay receiver) and admin on `127.0.0.
 `http://localhost:5173`, and lets variables already set in the environment win. `--game-admin` alone reads a node
 the page reached some other way.
 
+### Desyncs
+
+When the client's state hash at a hash tick (every 30 ticks) differs from the room's, the client keeps its state
+of that tick and the room (only in an `agent-debug` build) keeps its own. With `--game`, a snapshot reads both,
+writes the files above, and `summary.json` gains `desync`: `tick`, `count`, `clientHash`, `serverHash`, `fields`
+(the names that differ) and `error`. A desync without `--desync` fails the run.
+
+`--desync` forces one to check the path: it calls `__agent.desyncNow()`, which adds 1 to `cmds_rejected`
+(hashed, read by no rule) in the predicted world and in every saved one, so the next hash tick differs in that
+field only; then it waits up to 10 s for the report and fails without it.
+
+```sh
+pnpm debug snapshot --game= --desync        # desync-diff.txt: cmds_rejected[0]: 1 != 0
+pnpm debug diff a.bin b.bin                 # any two save_into states of the same world config
+```
+
+`pnpm debug diff` runs `state_diff` from the wasm sim (`rb_sim_world::state_diff`): it loads both states, walks
+them with the field names the state walk gives (`players.x`, `projectiles.live`, `rng_bots`, …) and prints
+`field[index]: a != b` per differing word (floats as numbers) after a summary line. Both states must have the same
+config (seed, tick rate, decorations, projectile capacity) and come from the same rules version.
+
 It exits 1 when the page never drew a frame or logged an error, so an agent can use it as a check. It needs the
 installed Google Chrome, as the Playwright tests do (`--channel chromium` for Playwright's own). Fetch and Chrome
 refuse some ports ("bad port", e.g. 4190): serve a preview on another one.
@@ -76,6 +101,8 @@ All results are plain JSON. `version` changes on a breaking change.
 | `net()`                 | the last `NetInfo` (state, close code, every `NetStats` field), or `null` offline             |
 | `input({move, aim, fire, ms})` | drives the local player like a touch stick: `move` and `aim` in sim axes (y up), held for `ms` (500), then move and fire are released; resolves then |
 | `step(n)`               | tier D only (`?tier=D`): advances exactly `n` ticks; `false` on other tiers                    |
+| `desync()`              | a promise: online, the last desync the client saw (`matchId`, `me`, `count`, `tick`, `clientHash`, `serverHash` as 16 hex digits, `state` as base64), or `null` |
+| `desyncNow()`           | a promise: online, makes the next hash check fail (see Desyncs); `false` offline or before the first state |
 
 Logs are captured from the moment the module loads, a few milliseconds after the page script starts, and stay
 across an online engine reboot.
@@ -83,7 +110,7 @@ across an online engine reboot.
 ## Game server (`--features agent-debug`)
 
 `rb_bin_game` built with the `agent-debug` feature (it forwards `rb_game_app/agent-debug`) keeps the last 5000
-log events that pass `LOG_LEVEL` in memory and answers two more routes on the admin port (`GAME_ADMIN_BIND`). A
+log events that pass `LOG_LEVEL` in memory and answers three more routes on the admin port (`GAME_ADMIN_BIND`). A
 build without the feature has neither; the routes answer 404 there. A feature build refuses to start with
 `GAME_ENV=production`, and logs a warning at start.
 
@@ -91,6 +118,7 @@ build without the feature has neither; the routes answer 404 there. A feature bu
 | ---------------------------------- | ----------------------------------------------------------------------------------------- |
 | `GET /debug/logs?since=&q=&limit=` | `{next, logs}`: records after `since` (pass `next` back), oldest first, at most `limit` (1000); `q` keeps those whose message, target or a field value contains it. A record is `{seq, ts (unix ms), level, target, message, fields}` |
 | `GET /debug/rooms`                 | `server_id`, `region`, `draining`, `directory_ok`, `sessions`, `rooms`, `capacity`, `shards` (`index`, `rooms`, `max_rooms`), `matches` (`match_id`, `shard`) |
+| `GET /debug/desyncs?match_id=`     | `{desyncs}`: the newest 16 the rooms kept, oldest first, optionally of one match: `id`, `match_id`, `mode`, `seed` (a string), `slot`, `tick`, `client_hash`, `server_hash` (hex), `state_hex` (the room's state at `tick`) |
 
 The server writes a match id as 32 lowercase hex digits, the uuid without dashes, in the logs (`match_id`) and in
 `/debug/rooms`, so `q=<id>` finds one match. Shard threads do not log (`docs/specs/server.md` §7), so the ring sees
@@ -98,5 +126,12 @@ what the io and side runtimes log: room start and end, admission (at `LOG_LEVEL=
 
 ```sh
 curl -s 127.0.0.1:7102/debug/rooms
+curl -s '127.0.0.1:7102/debug/desyncs?match_id=5a8a10f5e97c5355cb927404ff292d74'
 curl -s '127.0.0.1:7102/debug/logs?q=5a8a10f5e97c5355cb927404ff292d74'
 ```
+
+To answer `/debug/desyncs`, a relay room of a feature build keeps its state at the last 8 hash ticks
+(`RoomConfig::keep_states`, 0 in every other build, so the room then saves nothing). When a client reports a
+desync for one of them, the room copies that state into a buffer allocated with the room and hands it to the
+shard, which sends it to the host as `Effect::Desync`. One dump per room: later desyncs of the room are still
+logged, but carry no state.

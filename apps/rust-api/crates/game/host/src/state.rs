@@ -38,6 +38,8 @@ pub(crate) struct HostState {
     pub open_rooms: OpenRooms,
     /// The agent debug routes' log source; `None` unless the binary was built for it.
     pub debug: Option<Arc<dyn crate::admin::DebugLogs>>,
+    /// The rooms' desync dumps (`RoomDefaults::keep_states`).
+    pub desyncs: crate::desyncs::Desyncs,
 }
 
 impl HostState {

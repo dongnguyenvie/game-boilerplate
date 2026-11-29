@@ -5,7 +5,7 @@
 // built with the `agent-debug` feature, which `snapshot --game` joins and reads back.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -20,6 +20,7 @@ const GAME_ADMIN = 'http://127.0.0.1:7102';
 
 const USAGE = `usage: pnpm debug snapshot [options]
        pnpm debug game
+       pnpm debug diff <a.bin> <b.bin>
 
 snapshot:
 
@@ -37,6 +38,10 @@ snapshot:
   --slot <n>        the ticket's slot with --game (default 0)
   --game-admin <u>  the node's admin port, read after the run (default ${GAME_ADMIN} with --game):
                     server-rooms.json (/debug/rooms) and server-logs.jsonl (/debug/logs of this match)
+  --desync          with --game: force a desync (__agent.desyncNow()) after the inputs and wait for it
+
+With --game, a desync of this client (forced or not) is written as desync-client.bin, desync-server.bin
+(the room's state at the same tick, /debug/desyncs), desync.json and desync-diff.txt (the fields that differ).
 
 Writes state.json, logs.jsonl (page, worker and __agent logs), net.json (online), screenshot.png and
 summary.json; prints the summary. Exit code 1 when the page logged an error or never drew a frame.
@@ -44,7 +49,11 @@ summary.json; prints the summary. Exit code 1 when the page logged an error or n
 game:
   Runs \`cargo run -p rb_bin_game --features agent-debug\` with a dev setup: no Redis (any match id is a
   match), the e2e test ticket key, ws on :7100, admin on 127.0.0.1:7102, origin http://localhost:5173.
-  Extra arguments go to cargo. The variables already in the environment win.`;
+  Extra arguments go to cargo. The variables already in the environment win.
+
+diff:
+  Compares two World::save_into states field by field (the desync-*.bin files) with the built wasm sim
+  (pnpm --filter rust-api build:wasm) and prints one line per word that differs.`;
 
 /** The test ticket signer of the e2e specs (Node strips its types). */
 const netStack = () => import('../e2e/net-stack.ts');
@@ -68,6 +77,7 @@ async function snapshot(argv) {
       game: { type: 'string' },
       slot: { type: 'string', default: '0' },
       'game-admin': { type: 'string' },
+      desync: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -173,8 +183,20 @@ async function snapshot(argv) {
     }
     if (!readyError) {
       for (const req of inputs) await page.evaluate((r) => globalThis.__agent.input(r), req);
+      if (values.desync && stack) {
+        const nudged = await page.evaluate(() => globalThis.__agent.desyncNow());
+        if (!nudged) log('page', 'error', 'agent-debug: __agent.desyncNow() found no predicted world');
+        else
+          await page
+            .waitForFunction(() => globalThis.__agent.desync().then((d) => d !== null), null, {
+              timeout: 10_000,
+              polling: 200,
+            })
+            .catch(() => log('page', 'error', 'agent-debug: forced a desync but the client saw none in 10 s'));
+      }
       await page.waitForTimeout(ms);
     }
+    const clientDesync = hasApi && stack ? await page.evaluate(() => globalThis.__agent.desync()) : null;
     const state = hasApi ? await page.evaluate(() => globalThis.__agent.state()) : null;
     const net = hasApi ? await page.evaluate(() => globalThis.__agent.net()) : null;
     const agentLogs = hasApi ? await page.evaluate(() => globalThis.__agent.logs(0)) : [];
@@ -190,13 +212,21 @@ async function snapshot(argv) {
     await writeFile(join(out, 'state.json'), JSON.stringify(state, null, 2) + '\n');
     if (net) await writeFile(join(out, 'net.json'), JSON.stringify(net, null, 2) + '\n');
     const server = adminUrl ? await serverSide(adminUrl, state?.matchId ?? null, out) : null;
+    const desync = clientDesync ? await desyncSide(adminUrl, clientDesync, out) : null;
     const errors = lines.filter((l) => l.level === 'error').map((l) => l.msg);
     const agentErrors = extra.filter((l) => l.level === 'error').map((l) => l.msg);
     const me = state?.players?.[state.me];
     summary = {
       url: url.href,
       out: relative(process.cwd(), out) || '.',
-      ok: !readyError && errors.length === 0 && agentErrors.length === 0 && !server?.error && !server?.errors?.length,
+      // A desync is a failure unless it was forced, and then the dump must have come back from both sides.
+      ok:
+        !readyError &&
+        errors.length === 0 &&
+        agentErrors.length === 0 &&
+        !server?.error &&
+        !server?.errors?.length &&
+        (values.desync ? Boolean(desync && !desync.error) : !desync),
       readyError,
       tier: state?.tier ?? null,
       backend: state?.backend ?? null,
@@ -205,6 +235,7 @@ async function snapshot(argv) {
       net: state?.net ?? null,
       matchId: state?.matchId ?? null,
       server,
+      desync,
       me: me ? { slot: me.slot, x: me.x, y: me.y, hp: me.hp, alive: me.alive } : null,
       fps: state?.perf?.fps ?? null,
       errors: [...errors, ...agentErrors].slice(0, 20),
@@ -258,6 +289,69 @@ async function serverSide(admin, matchId, out) {
   }
 }
 
+/** The built wasm sim's `state_diff` (scripts/lib/sim-wasm.mjs). */
+async function stateDiff(a, b) {
+  const { loadSim } = await import('../../../scripts/lib/sim-wasm.mjs');
+  const sim = await loadSim();
+  if (typeof sim.state_diff !== 'function') throw new Error('the wasm build has no state_diff: run build:wasm');
+  return sim.state_diff(a, b);
+}
+
+/**
+ * The client's desync dump against the room's state at the same tick (`/debug/desyncs`): both states, their
+ * meta and the field diff go to `out`.
+ */
+async function desyncSide(admin, client, out) {
+  const clientState = Buffer.from(client.state, 'base64');
+  await writeFile(join(out, 'desync-client.bin'), clientState);
+  const meta = { client: { ...client, state: undefined, bytes: clientState.length }, server: null };
+  const res = {
+    tick: client.tick,
+    count: client.count,
+    clientHash: client.clientHash,
+    serverHash: client.serverHash,
+    fields: null,
+    error: null,
+  };
+  try {
+    if (!admin) throw new Error('no --game-admin: the room side is unknown');
+    const hex = client.matchId?.replaceAll('-', '').toLowerCase() ?? '';
+    const r = await fetch(new URL(`/debug/desyncs?match_id=${hex}`, admin), { signal: AbortSignal.timeout(3000) });
+    if (!r.ok) throw new Error(`/debug/desyncs: http ${r.status}`);
+    const { desyncs } = await r.json();
+    const d = desyncs.findLast((x) => x.tick === client.tick && x.slot === client.me) ?? desyncs.at(-1);
+    if (!d) throw new Error('the room kept no state for this desync (an older tick than its 8 kept states?)');
+    const serverState = Buffer.from(d.state_hex, 'hex');
+    await writeFile(join(out, 'desync-server.bin'), serverState);
+    meta.server = { ...d, state_hex: undefined, bytes: serverState.length };
+    if (d.tick !== client.tick) throw new Error(`the room's dump is of tick ${d.tick}, the client's of ${client.tick}`);
+    const text = await stateDiff(clientState, serverState);
+    await writeFile(join(out, 'desync-diff.txt'), `# a = client (slot ${client.me}), b = server\n${text}`);
+    res.fields = [
+      ...new Set(
+        text
+          .split('\n')
+          .slice(1)
+          .filter(Boolean)
+          .map((l) => l.split(/[[:]/)[0]),
+      ),
+    ];
+  } catch (e) {
+    res.error = String(e?.message ?? e);
+  }
+  await writeFile(join(out, 'desync.json'), JSON.stringify(meta, null, 2) + '\n');
+  return res;
+}
+
+/** `pnpm debug diff a.bin b.bin`. */
+async function diff(argv) {
+  if (argv.length !== 2) fail('diff: two state files, e.g. .debug/<run>/desync-client.bin desync-server.bin');
+  const [a, b] = await Promise.all(argv.map((f) => readFile(f)));
+  const text = await stateDiff(a, b);
+  process.stdout.write(text);
+  return text.startsWith('error') ? 2 : 0;
+}
+
 /** `pnpm debug game`: a local game node with the agent debug routes (no Docker, Redis or API). */
 async function game(argv) {
   const { publicKeyEntry, SERVER_ID } = await netStack();
@@ -283,5 +377,6 @@ async function game(argv) {
 const [cmd, ...rest] = process.argv.slice(2);
 if (cmd === 'snapshot') process.exit(await snapshot(rest));
 if (cmd === 'game') process.exit(await game(rest));
+if (cmd === 'diff') process.exit(await diff(rest));
 console.log(USAGE);
 process.exit(cmd === undefined || cmd === '--help' || cmd === '-h' ? 0 : 2);

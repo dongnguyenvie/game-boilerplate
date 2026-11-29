@@ -19,7 +19,7 @@ import { InputSampler } from './input/input-sampler';
 import { FrameStats } from './perf/frame-stats';
 import type { RendererAdapter, RendererOptions } from './render/adapter';
 import { CTRL } from './shared/sab-layout';
-import type { NetListener } from './net/net-types';
+import type { NetDebugOp, NetDebugReply, NetListener } from './net/net-types';
 import type { SimConfig } from './shared/sim-runner';
 import { detectTier, type Tier } from './tier/detect';
 
@@ -86,6 +86,8 @@ export interface Engine {
   stepTicks?(n: number): void;
   /** Online: reconnect the same session with a new ticket (no reboot; the room resumes it). */
   netReconnect(url: string, ticket: Uint8Array): void;
+  /** Agent debug (docs/debug.md): the sim's desync dump, or a forced desync. */
+  netDebug(op: NetDebugOp): Promise<NetDebugReply>;
 }
 
 class EngineImpl implements Engine {
@@ -156,6 +158,10 @@ class EngineImpl implements Engine {
 
   netReconnect(url: string, ticket: Uint8Array): void {
     if (!this.disposed) this.host.netReconnect(url, ticket);
+  }
+
+  netDebug(op: NetDebugOp): Promise<NetDebugReply> {
+    return this.disposed ? Promise.resolve(null) : this.host.netDebug(op);
   }
 
   start(): void {

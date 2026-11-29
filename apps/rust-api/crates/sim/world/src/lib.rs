@@ -7,6 +7,7 @@
 mod arena;
 mod checkpoint;
 mod config;
+mod diff;
 mod hash;
 mod state;
 mod systems;
@@ -14,6 +15,7 @@ mod world;
 
 pub use arena::{ARENA_HALF, ArenaMap, PILLAR_COUNT, SPAWN_COUNT, WALL_COUNT};
 pub use config::{TUNING, Tuning, WorldConfig, WorldError};
+pub use diff::{FieldDiff, StateDiff, state_diff};
 pub use hash::StateHasher;
 pub use state::{DecoRange, Decos, EventBuf, NO_TARGET, PLAYERS, Players, Projectiles};
 pub use world::World;

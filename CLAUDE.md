@@ -91,7 +91,8 @@ The API name and the game name can differ (`duel-dev` is `duel` on the server).
 - `docker-compose.prod.yml` and `docker-compose.prod-shared.yml` must stay in step. A new variable also goes in
   `.env.prod.example`.
 - To see what the client does, use `pnpm debug snapshot` against the dev server ([docs/debug.md](docs/debug.md)).
-  Online: `pnpm debug game`, then `pnpm debug snapshot --game=` also saves the game node's rooms and logs.
+  Online: `pnpm debug game`, then `pnpm debug snapshot --game=` also saves the game node's rooms and logs, and on a
+  desync both states and `desync-diff.txt` (`--desync` forces one; `pnpm debug diff` compares two states).
   `VITE_AGENT_DEBUG` is for local builds only; never set it on a deployed one.
 - `AUTH_EMAIL_BYPASS` is a **temporary** sign-in without proof of identity. Do not build on it or turn it on by
   default; it is removed before real users (`docs/decisions.md`).

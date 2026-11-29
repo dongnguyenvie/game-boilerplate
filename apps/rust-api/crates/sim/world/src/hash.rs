@@ -56,6 +56,10 @@ impl WordSink for StateHasher {
 pub(crate) trait WordSink {
     fn word(&mut self, v: u32);
 
+    /// Names the words that follow (`state_diff`); the hash and the bytes ignore it.
+    #[inline]
+    fn field(&mut self, _name: &'static str) {}
+
     /// The canonical bits, so every NaN is the same.
     #[inline]
     fn float(&mut self, v: f32) {

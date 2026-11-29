@@ -1,5 +1,22 @@
 # Decisions
 
+## Desync dump and diff (`pnpm debug diff`, `/debug/desyncs`)
+
+- **The diff is in the sim, run from wasm, not in `rb_bin_cli`.** `rb_bin_cli` is on the API side and may not
+  depend on the sim (`check-structure.mjs`); `rb_sim_world::state_diff` is exported by `bins/wasm`, and
+  `pnpm debug diff` and `pnpm debug snapshot` load that build, so the diff reads states with the same code that
+  wrote them.
+- **Field names come from the state walk.** `WordSink::field(name)` is a no-op by default, so the hash and the
+  saved bytes do not change and `RULES_VERSION` is not bumped; only the diff's sink records the names.
+- **The room keeps states only in an `agent-debug` build** (`RoomConfig::keep_states` = 8, 0 otherwise). With it,
+  a relay room writes its state at every hash tick (every 30 ticks) into buffers allocated in `Room::new`, and
+  keeps one preallocated dump: the first desync of a room carries the state, later ones only the log line. The
+  host's ring of 16 dumps and their JSON allocate, on the side runtime.
+- **The client always keeps its dump** (one `state_size_max` buffer per session, reserved with the first
+  predictor), since the mismatch check is already there and it costs one copy per desync.
+- **The forced desync bumps `cmds_rejected`**: a hashed counter that no rule reads, so the worlds stay the same
+  except for that word and the diff shows exactly one field.
+
 ## Agent debug API (`window.__agent`, `pnpm debug`)
 
 - **Gated at build time, not at run time.** The module is in dev builds and in builds with `VITE_AGENT_DEBUG=1`,
@@ -21,7 +38,8 @@
 - **Match ids are logged as hex** (`Display` of `MatchId`, the uuid without dashes) instead of a byte array, so an
   agent can grep or `q=` for the id the page has.
 - `pnpm debug game` serves on 7100/7102, not 7000: macOS's AirPlay receiver holds 7000.
-- Not built yet: a trace id from the page through the API (needs the API's log ring too).
+- Not built yet: a trace id from the page through the API (needs the API's log ring too). Desync dumps: see the
+  entry above.
 
 ## `apps/desktop`: CSP, exact pins, Rust toolchain
 

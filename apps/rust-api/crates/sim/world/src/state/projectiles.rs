@@ -119,16 +119,27 @@ impl Projectiles {
 
     /// Every slot, free or not, then the free stack. `spawned` repeats `teleport`.
     pub(crate) fn walk(&self, h: &mut impl WordSink) {
+        h.field("projectiles.x");
         h.floats(&self.x);
+        h.field("projectiles.y");
         h.floats(&self.y);
+        h.field("projectiles.vx");
         h.floats(&self.vx);
+        h.field("projectiles.vy");
         h.floats(&self.vy);
+        h.field("projectiles.life");
         h.words(&self.life);
+        h.field("projectiles.owner");
         h.bytes(&self.owner);
+        h.field("projectiles.generation");
         h.halves(&self.generation);
+        h.field("projectiles.teleport");
         h.bytes(&self.teleport);
+        h.field("projectiles.free_len");
         h.word(self.free.len() as u32);
+        h.field("projectiles.free");
         h.words(&self.free);
+        h.field("projectiles.live");
         h.word(self.live);
     }
 }

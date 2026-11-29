@@ -9,7 +9,7 @@ import { InputRingWriter } from '../shared/input-ring';
 import { INPUT_BATCH_CAP, computePoolLayout } from '../shared/pool-layout';
 import type { ContractInfo, FromWorker, ToWorker } from '../shared/protocol';
 import { CONTROL_BYTES, controlView, writeCullRect, type SabLayout } from '../shared/sab-layout';
-import type { NetListener } from '../net/net-types';
+import type { NetDebugOp, NetDebugReply, NetListener } from '../net/net-types';
 import type { SimConfig } from '../shared/sim-runner';
 import type { InputSink, SimHost } from './sim-host';
 
@@ -20,21 +20,45 @@ interface WorkerSide {
   onMessage(m: FromWorker): void;
 }
 
+/** Agent debug calls to the worker (`net-debug`), matched to their replies by id. */
+class NetDebugCalls {
+  private next = 0;
+  private readonly pending = new Map<number, (r: NetDebugReply) => void>();
+
+  constructor(private readonly worker: Worker) {}
+
+  call(op: NetDebugOp): Promise<NetDebugReply> {
+    const id = ++this.next;
+    return new Promise((resolve) => {
+      this.pending.set(id, resolve);
+      this.worker.postMessage({ t: 'net-debug', id, op } satisfies ToWorker);
+    });
+  }
+
+  settle(id: number, reply: NetDebugReply): void {
+    this.pending.get(id)?.(reply);
+    this.pending.delete(id);
+  }
+}
+
 /** Spawns the worker, builds the host on `ready`, then forwards every later message to it. */
 function startWorker<H extends WorkerSide>(
   tier: 'A' | 'B',
   sim: SimConfig,
-  build: (worker: Worker, ready: Ready) => H,
+  build: (worker: Worker, ready: Ready, calls: NetDebugCalls) => H,
   onFatal: FatalFn,
   onNet?: NetListener,
 ): Promise<H> {
   const worker = new Worker(new URL('../worker/sim-worker.ts', import.meta.url), { type: 'module' });
   return new Promise<H>((resolve, reject) => {
     let host: H | null = null;
+    const calls = new NetDebugCalls(worker);
     worker.onmessage = (e: MessageEvent<FromWorker>): void => {
       const m = e.data;
       if (m.t === 'net') {
         onNet?.(m.info);
+      } else if (m.t === 'net-debug') {
+        calls.settle(m.id, m.reply);
       } else if (m.t === 'fatal') {
         if (host) onFatal(m.message, m.stack);
         else reject(Object.assign(new Error(m.message), { stack: m.stack }));
@@ -42,7 +66,7 @@ function startWorker<H extends WorkerSide>(
         host.onMessage(m);
       } else if (m.t === 'ready') {
         try {
-          host = build(worker, m);
+          host = build(worker, m, calls);
           resolve(host);
         } catch (err) {
           worker.terminate();
@@ -78,6 +102,7 @@ export class TierAHost implements SimHost, WorkerSide {
     private readonly worker: Worker,
     ready: Ready,
     tickHz: number,
+    private readonly calls: NetDebugCalls,
   ) {
     if (!ready.sab) throw new Error('tier A worker sent no SharedArrayBuffer');
     this.sab = ready.sab;
@@ -92,7 +117,7 @@ export class TierAHost implements SimHost, WorkerSide {
   }
 
   static start(sim: SimConfig, onFatal: FatalFn, onNet?: NetListener): Promise<TierAHost> {
-    return startWorker('A', sim, (w, ready) => new TierAHost(w, ready, sim.tickHz), onFatal, onNet);
+    return startWorker('A', sim, (w, ready, calls) => new TierAHost(w, ready, sim.tickHz, calls), onFatal, onNet);
   }
 
   onMessage(): void {}
@@ -120,6 +145,10 @@ export class TierAHost implements SimHost, WorkerSide {
 
   netReconnect(url: string, ticket: Uint8Array): void {
     this.worker.postMessage({ t: 'net-reconnect', url, ticket } satisfies ToWorker);
+  }
+
+  netDebug(op: NetDebugOp): Promise<NetDebugReply> {
+    return this.calls.call(op);
   }
 
   dispose(): void {
@@ -213,6 +242,7 @@ export class TierBHost implements SimHost, WorkerSide {
     private readonly worker: Worker,
     ready: Ready,
     tickHz: number,
+    private readonly calls: NetDebugCalls,
   ) {
     if (!ready.staticBuf) throw new Error('tier B worker sent no static buffer');
     this.contract = ready.contract;
@@ -224,7 +254,13 @@ export class TierBHost implements SimHost, WorkerSide {
 
   /** Resolves once the first frame (tick 0) is in, so the contract can be checked on a copy of it. */
   static async start(sim: SimConfig, onFatal: FatalFn, onNet?: NetListener): Promise<TierBHost> {
-    const host = await startWorker('B', sim, (w, ready) => new TierBHost(w, ready, sim.tickHz), onFatal, onNet);
+    const host = await startWorker(
+      'B',
+      sim,
+      (w, ready, calls) => new TierBHost(w, ready, sim.tickHz, calls),
+      onFatal,
+      onNet,
+    );
     await new Promise<void>((resolve) => {
       if (host.source.newest()) resolve();
       else host.firstFrame = resolve;
@@ -269,6 +305,10 @@ export class TierBHost implements SimHost, WorkerSide {
 
   netReconnect(url: string, ticket: Uint8Array): void {
     this.worker.postMessage({ t: 'net-reconnect', url, ticket } satisfies ToWorker);
+  }
+
+  netDebug(op: NetDebugOp): Promise<NetDebugReply> {
+    return this.calls.call(op);
   }
 
   dispose(): void {
