@@ -37,7 +37,7 @@ Run `nvm use` first and use the pinned pnpm.
 
 ```sh
 pnpm generate                 # needed once, and after contract or sim changes
-pnpm check                    # fmt, clippy, contract, structure, naming, ESLint, types
+pnpm check                    # fmt, clippy (also desktop, agent-debug), contract, structure, naming, ESLint, types
 ```
 
 **Definition of done:** `pnpm check` is green **and** what you touched builds:

@@ -30,7 +30,7 @@ fn main_result(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 pub fn run() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_store::Builder::default().build())
-        .setup(|app| main_result(app).map_err(|e| e.into()))
+        .setup(|app| main_result(app))
         .run(tauri::generate_context!());
     if let Err(error) = app {
         eprintln!("desktop: {error}");

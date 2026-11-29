@@ -21,7 +21,7 @@ Read the [root CLAUDE.md](../../CLAUDE.md) first. Commands below run in this dir
 
 ```sh
 cargo build -p rb_bin_api                          # or any crate you touched
-pnpm -w check --scope rust                         # fmt, clippy native and wasm32, structure
+pnpm -w check --scope rust                         # fmt, clippy (also agent-debug, desktop), structure, check:*
 pnpm check:structure                               # dependency rules only
 cargo build -p rb_bin_game --profile game-release  # production game server
 cargo build -p rb_bin_game --features agent-debug  # local only: /debug/* on the admin port (docs/debug.md)
@@ -42,7 +42,8 @@ The binaries do not load `.env` files. [.env.example](.env.example) documents th
   between native and wasm. `crates/sim/clippy.toml` lists the banned calls.
 - **Allocation:** sim, netcode, room and shard allocate in constructors only
   ([server spec](../../docs/specs/server.md) §7).
-- `pnpm check` runs clippy without features. After touching `agent-debug` code, also run
-  `cargo clippy -p rb_bin_game --all-targets --features agent-debug -- -D warnings`.
+- `pnpm check` runs clippy on the workspace without features, then on `rb_bin_game` with `agent-debug`
+  (`clippy-agent-debug`), and the Node checks `check:migrations`, `check:schema-names` and `check:user-data`.
+  `check:migrations` compares with `origin/main`; in a fork set `MIGRATIONS_BASE_REF=upstream/main`.
 - Wire format or sim changes affect both the server and the wasm client: build both.
 - The runtime Dockerfiles and the Pages build pin Rust; see `docs/decisions.md` before raising the pin.

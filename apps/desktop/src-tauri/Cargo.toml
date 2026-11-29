@@ -2,7 +2,7 @@
 name = "desktop"
 version = "0.0.0"
 description = "Desktop shell of the game"
-edition = "2021"
+edition = "2024"
 publish = false
 
 # A workspace of its own: apps/rust-api's workspace keeps its dependency rules (one exact pin per crate

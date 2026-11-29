@@ -13,7 +13,8 @@ the web app, plus one extra script that registers the Tauri adapter for `@repo/p
 
 - `dist/` and `src-tauri/target/` are build output and gitignored.
 - `src-tauri` is a Cargo workspace of its own (its own `Cargo.lock`), so `apps/rust-api` keeps its dependency
-  rules and lock file. `pnpm check` does not lint it; `pnpm --filter desktop build` compiles it.
+  rules and lock file. Its `rust-toolchain.toml` pins the same Rust as `apps/rust-api`. `pnpm check` runs its fmt
+  and clippy (`fmt-desktop`, `clippy-desktop`); `pnpm --filter desktop build` compiles it.
 - The identifier is the placeholder `com.example.gameboilerplate`. Change it before signing or notarizing.
 
 ## Dev

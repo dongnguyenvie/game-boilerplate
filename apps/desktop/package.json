@@ -12,13 +12,13 @@
   },
   "dependencies": {
     "@repo/platform": "workspace:*",
-    "@tauri-apps/api": "^2.12.5",
-    "@tauri-apps/plugin-store": "^2.5.1"
+    "@tauri-apps/api": "2.12.5",
+    "@tauri-apps/plugin-store": "2.5.1"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.12.6",
+    "@tauri-apps/cli": "2.12.6",
     "@types/node": "^24.19.4",
     "typescript": "^5.9.3",
-    "vite": "^7.2.4"
+    "vite": "^7.3.8"
   }
 }
