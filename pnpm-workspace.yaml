@@ -6,7 +6,8 @@ packages:
 onlyBuiltDependencies:
   - esbuild
 
-# three allocates in its render path every frame; the patch removes it (docs/decisions.md). Redo it
-# when the three pin moves.
+# PixiJS and three allocate in their render paths every frame; the patches remove it
+# (docs/decisions.md). Redo a patch when its pin moves.
 patchedDependencies:
+  pixi.js@8.23.0: patches/pixi.js@8.23.0.patch
   three@0.187.0: patches/three@0.187.0.patch

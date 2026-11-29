@@ -86,8 +86,8 @@ The API name and the game name can differ (`duel-dev` is `duel` on the server).
 
 ## Other traps
 
-- `patches/three@0.187.0.patch` is tied to the exact three version. A three upgrade must redo the patch, or drop it
-  and measure allocations again (`docs/decisions.md`).
+- `patches/three@0.187.0.patch` and `patches/pixi.js@8.23.0.patch` are tied to the exact three and pixi.js
+  versions. An upgrade must redo the patch, or drop it and measure allocations again (`docs/decisions.md`).
 - `docker-compose.prod.yml` and `docker-compose.prod-shared.yml` must stay in step. A new variable also goes in
   `.env.prod.example`.
 - To see what the client does, use `pnpm debug snapshot` against the dev server ([docs/debug.md](docs/debug.md)).

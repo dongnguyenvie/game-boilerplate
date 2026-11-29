@@ -1485,6 +1485,8 @@ packages/renderer-pixi/src/camera-2d.ts        container transform, viewRect, sc
   world transform × projection (Pixi's global uniforms).
 - Atlas: 256×256 canvas, circle (player), small circle (projectile), blob (rock), triangle (tree),
   square (crate), diamond (crystal), white with alpha so tint colors them. Built once into a `Texture`.
+- pixi.js is patched (`patches/pixi.js@8.23.0.patch`) so that its per-frame path allocates nothing it can avoid
+  (docs/performance.md lists what is left). The patch has to be redone when the pin moves.
 - Camera: pixels per unit = `screenHeightPx / zoom`; `world.position` centers `target`; y flipped (sim y up).
   `screenToWorld`/`viewRect` from the affine inverse, no allocation.
 - `stats`: count draws by wrapping the GL context `drawElementsInstanced`/`drawElements` once at init in debug

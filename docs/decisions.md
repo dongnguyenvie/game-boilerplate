@@ -1,5 +1,29 @@
 # Decisions
 
+## 2D allocation pass: pixi.js is patched
+
+- **pixi.js is patched** (`patches/pixi.js@8.23.0.patch`, `pnpm patch`), like three. About three quarters of
+  what a 2D frame allocated came from PixiJS 8.23's render path (docs/performance.md, "2D allocation pass"):
+  - a new global uniform group, bind group and data object per render group per frame;
+  - a new render-target stack entry and `Rectangle` per push;
+  - a `forEach` closure per render pass;
+  - `for…in` over the render group's per-depth lists and `for…of` in the GC tick;
+  - option objects per mesh draw and per render group;
+  - a `{}` of batchers walked with `for…in` per upload.
+
+  Each hunk keeps PixiJS's behaviour and is marked `[patch]`. The unpatched and patched builds drew the same
+  pixels. Only the ESM files (`lib/**/*.mjs`) are patched, because Vite resolves those and the CommonJS copies are
+  never loaded.
+- **Pool order mattered.** PixiJS paired a uniform group from one pool with a bind group from another, and both
+  pools are LIFO. Each frame the pairs came back swapped, so `BindGroup.setResource` re-registered its `change`
+  listener every frame, which allocated in EventEmitter. The patch keeps one uniform group and one bind group per
+  bind ordinal, so a frame gets the same pair as the frame before.
+- **Cost:** the patch is tied to the exact pin. When pixi.js moves, redo the patch, or drop it and measure again.
+  `heap.spec.ts` fails if the allocations come back. `pnpm gen renderer --keep 3d` removes it along with the
+  renderer. Rejected:
+  - overriding PixiJS's systems at run time, which breaks silently on an upgrade;
+  - our own WebGL2 batcher, which would drop PixiJS, a library the spec names.
+
 ## Agent debug API (`window.__agent`, `pnpm debug`)
 
 - **Gated at build time, not at run time.** The module is in dev builds and in builds with `VITE_AGENT_DEBUG=1`,
@@ -192,7 +216,7 @@ Deviations from `docs/web-game-boilerplate.md` and choices the spec leaves open,
   renderer start-up was dropped; `percentiles` allocated every 30 frames after warm-up; `InstancedRange.subsOf`
   allocated an iterator per upload and `SlotRingWriter.commit` a subarray per tick; the debug HUD clamped
   tick µs to 9999; every load logged a favicon 404.
-- **Budgets missed, accepted for now:** 0 allocations per frame (mostly inside three.js and PixiJS) and, in
+- **Budgets missed, accepted for now:** 0 allocations per frame (mostly inside three.js and PixiJS; both are patched since, see above) and, in
   some runs, 2D instance upload ≤ 1 ms. The frame totals are well inside 6 ms. Spec budgets left as they are.
 
 ## Netcode polish (M6: prediction, jitter buffer, lead feedback, C14, session resume)

@@ -92,8 +92,8 @@ pnpm check && pnpm --filter web build
 ```
 
 It deletes the other `packages/renderer-*` and updates the web app, the lint config and the install. Keeping 2D
-also removes the three.js patch (`patches/three@0.187.0.patch` and its block in `pnpm-workspace.yaml`). To keep
-both, do nothing.
+also removes the three.js patch (`patches/three@0.187.0.patch` and its line in `pnpm-workspace.yaml`), keeping
+3D the PixiJS one (`patches/pixi.js@8.23.0.patch`). To keep both, do nothing.
 
 ### 4.2 Mode names (`demo-modes`, failing)
 

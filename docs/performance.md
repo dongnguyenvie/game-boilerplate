@@ -144,7 +144,7 @@ in the default place). Frame runs write `apps/web/test-results-perf/*.json`. The
 | Main: input + camera + HUD | ≤ 0.3 ms (HUD frame ≤ 1 ms) | p95 ≤ 0.2 ms; single frames up to 2.5 ms | **met** at p95 |
 | Draw calls, three.js | ≤ 12 (plan 8) | 8 (before: 9) | **met** |
 | Draw calls, PixiJS | ≤ 8 | 4 | **met** |
-| Allocations per frame, tiers A and D | 0 | 435–835 B in 3D (before 3.6–4.1 KB), 1.3–1.4 KB in 2D (unchanged) ⁵ | **missed** |
+| Allocations per frame, tiers A and D | 0 | 435–835 B in 3D (before 3.6–4.1 KB), 300–370 B in 2D (before 1.3–1.4 KB) ⁵ | **missed** |
 | Heap after GC, 60 s (T8) | no growth trend | +59 to +84 KB per run, flattening; slope 54–79 KB/min | **met** |
 | First frame (T7) | < 3 s, no console errors | 62–97 ms, all tiers × renderers | **met** |
 | wasm size, brotli | < 300 KB (cap 1 MB) | 41.7 KB (128.0 KB raw; includes the online sim) | **met** |
@@ -180,7 +180,7 @@ The engine's own share (§8.6) has no separate mark; its steps are inside "acqui
 
 CDP `HeapProfiler`, 20 s after 80 s of warm-up, collected objects included, 1 KB sampling. `heap.spec.ts` fails a
 run above the ceiling. The numbers, what was removed and what is left are in
-"Front-end performance pass" below. The T8 follow-up on 2026-11-27 had brought 3D from 8.6–9.0 KB to 3.7–4.0 KB
+"2D allocation pass" (2D) and "Front-end performance pass" (3D) below. The T8 follow-up on 2026-11-27 had brought 3D from 8.6–9.0 KB to 3.7–4.0 KB
 (`docs/decisions.md`, "Renderer upload and allocation").
 
 ### Frames
@@ -245,6 +245,72 @@ after some frames was not established.
   the first second back (no catch-up), RESYNC frames seen, no new dropped ticks, `torn` 0.
 - Tiers B and D have the hidden-tab check only with `document.hidden` overridden (rAF keeps running).
 
+## Browser: 2D allocation pass (2026-11-29)
+
+Before = this change with pixi.js unpatched (an alias to the unpatched package, same app code); after = this
+change. Both were measured in one session on one machine: MacBook Pro (Mac14,7), Apple M2 (4P + 4E), 16 GB,
+macOS 26.2, Google Chrome 158.0.8127.88 (headless, ANGLE Metal), Node 24.22.1, shared developer machine (load
+average 3.5–4). This is another machine than the pass below, so compare only within this section.
+
+### Allocations (`heap.spec.ts`, 50k, minified build)
+
+| Bytes per frame | Before | After | Ceiling now |
+|---|---|---|---|
+| A / D 2D | 1,313 / 1,373 (fails the new ceiling) | **302 / 369** (310 / 360) | 450 |
+| A / D 3D WebGL2 (not changed) | — | 434 / 506 | 700 |
+| A / D 3D WebGPU (not changed) | — | 692 / 793 | 1,000 |
+
+The second "after" pair is a run of the final patch; the first ran before the last hunk (it clears the references
+a popped render-target entry keeps, which allocates nothing). Heap after a forced GC over 60 s: a slope of +38 to
++67 KB per minute in all six runs (limit 1 MB).
+
+**What was removed** is in `patches/pixi.js@8.23.0.patch`, found the same way as three's (unminified build,
+`ALLOC_STACK`, then `--no-turbo-inlining --no-maglev-inlining`):
+
+| In PixiJS 8.23, B/frame (unminified, tier A, before: 1,328 in all) | Cause |
+|---|---|
+| `GlobalUniformSystem.bind` ≈ 420 | a uniform group, a bind group and a data object (`Matrix`, `Point`) from pools per render group per frame. The two LIFO pools gave the pairs back swapped, so `BindGroup.setResource` added its `change` listener again every frame. Now one fixed pair per bind ordinal and one shared root object |
+| `updateRenderGroupTransforms` ≈ 175 | `for…in` over the per-depth child lists, an `Object.create(null)` in dictionary mode, plus `Number(key)`. Now a sorted array of the depths in use |
+| `RenderTargetSystem.push` ≈ 120 | a new stack entry and `Rectangle` per push. Now entries are kept and the frame copied into them |
+| `startRenderPass` ≈ 70 | a `forEach` closure that captured `gl`, the layer, the mip level and `this`, so V8 made a context per pass |
+| `_updateInstructionGCTick` ≈ 65 | a `for…of` iterator |
+| mesh draw and render-group options ≈ 60 | object literals per draw (`GlMeshAdaptor.execute`) and per group (`RenderGroupPipe`, `RenderGroupSystem`). Now one per pipe, cleared after use |
+| batcher upload ≈ 15–30 | `for…in` over a `{}` of batchers. Now an array per instruction set |
+
+**Pixels:** unpatched and patched pixi.js, built from the same app code, drew **identical** canvases (0
+differing pixels). Tier D 2D, `zoom` 28 and 220, `seed=7`, the page clock stepped 16 ms at a time with two real
+frames between steps (so the GPU fence never skips a draw), 5 shots per run: start, frame 30, frame 90 while
+moving and firing, frame 187, and after a resize to 900×700. Three runs of each build fell into two timelines
+(set by when the harness started the clock, the same for both builds): every before/after pair in the same
+timeline matched pixel for pixel, and runs of one build in different timelines differed by 25k–299k pixels.
+
+**What is left**, tier A, B/frame (the "after" run above):
+
+| What | 2D | Why it stays |
+|---|---|---|
+| our frame loop | ≈ 190 | engine `frame` 107, the app's `onFrame` 50, input `sample` 24, `acquire` 11: the same rows as in 3D ("our frame loop" below). Most likely numbers V8 boxes; **not verified** |
+| `PixiRenderer.draw` | ≈ 40 | the GPU fence (`fenceSync`, one `WebGLSync` per frame, `gpu-queue.ts`) and timers |
+| PixiJS | ≈ 35 | `prerender` 11, `updateUniformGroup`'s native call 9, `_update` (called from an event `emit`) 9, `_tick` 4 |
+| no script frame | 33 | the browser's own |
+| **total** | **302** | |
+
+So PixiJS's share fell from about 1,000 to about 35 bytes; the rest is the same per-frame cost as 3D.
+
+### Frames (`perf.spec.ts`, 1920×1080, DPR 1, 50k, 20 s)
+
+Main-thread total per rAF in ms, and busy ms per frame. Every run held 59.9–60 FPS with 4 draw calls, no dropped
+tick or torn read.
+
+| Run | p50 / p95 before | p50 / p95 after | busy before → after |
+|---|---|---|---|
+| A 2D play | 0.60 / 1.17 | 0.57 / 1.02 | 1.22 → 1.20 |
+| A 2D arena | 0.69 / 0.95 | 0.61 / 0.86 | 1.38 → 1.22 |
+| B 2D play | 0.70 / 1.00 | 0.60 / 0.90 | 1.17 → 1.20 |
+| D 2D play | 1.75 / 2.71 | 1.77 / 2.80 | 2.34 → 2.35 |
+
+One run each. The differences are inside the run-to-run noise on this machine; no frame-time gain is claimed.
+Garbage collections were not counted for 2D.
+
 ## Browser: front-end performance pass (2026-11-28)
 
 Before = `main` at `a3cb13d`; after = this change. Both were measured in one session on one machine: Mac mini
@@ -257,7 +323,7 @@ M4 (16 GB), macOS 15.5, Google Chrome 157.0.8103.81 (headless, ANGLE Metal), Nod
 |---|---|---|---|
 | A / D 3D WebGL2 | 3,955 / 4,057 | **437 / 534** | 700 |
 | A / D 3D WebGPU | 3,893 / 3,623 | **715 / 835** | 1,000 |
-| A / D 2D (not changed) | 1,337 / 1,376 | 1,302 / 1,426 | 1,750 |
+| A / D 2D (not changed here) | 1,337 / 1,376 | 1,302 / 1,426 | 450 since the 2D pass above |
 
 A second run of the same renderer code read 435 / 551 (WebGL2) and 690 / 808 (WebGPU). Heap after a forced GC over
 60 s: a slope of +38 to +71 KB per minute, before and after (limit 1 MB).
