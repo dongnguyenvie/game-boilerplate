@@ -5,6 +5,9 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
+  pixi.js@8.23.0:
+    hash: 157600f157902a48ec0e1fe710c4f2209ffbe3595be2f3a2b5243cd85953644b
+    path: patches/pixi.js@8.23.0.patch
   three@0.187.0:
     hash: a63cf6e92c2df9908ccca69b57ab3d8d61720ad9fce289973b4b04110fb0a830
     path: patches/three@0.187.0.patch
@@ -178,7 +181,7 @@ importers:
         version: link:../contract
       pixi.js:
         specifier: 8.23.0
-        version: 8.23.0
+        version: 8.23.0(patch_hash=157600f157902a48ec0e1fe710c4f2209ffbe3595be2f3a2b5243cd85953644b)
     devDependencies:
       '@repo/engine':
         specifier: workspace:*
@@ -2848,7 +2851,7 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  pixi.js@8.23.0:
+  pixi.js@8.23.0(patch_hash=157600f157902a48ec0e1fe710c4f2209ffbe3595be2f3a2b5243cd85953644b):
     dependencies:
       '@types/earcut': 3.2.4
       '@webgpu/types': 0.1.74

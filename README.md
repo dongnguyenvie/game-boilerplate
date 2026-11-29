@@ -65,7 +65,7 @@ Details: [client spec](docs/specs/client.md), [server spec](docs/specs/server.md
 | `packages/sim-wasm`                                 | TypeScript wrapper of the WASM sim (`pkg/` is generated)                                           |
 | `packages/platform`                                 | storage, lifecycle and device behind one interface, for web and native shells                      |
 | `scripts`                                           | `pnpm check`, code generators, WASM build, benches, Cloudflare Pages build                         |
-| `patches`                                           | the pinned three.js patch                                                                          |
+| `patches`                                           | the pinned three.js and PixiJS patches                                                             |
 
 Crates in `apps/rust-api/crates` are named `rb_<group>_<folder>` (`modules` → `rb_mod_*`, `bins` → `rb_bin_*`;
 `app` is `rb_app`).

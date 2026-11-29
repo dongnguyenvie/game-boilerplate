@@ -20,15 +20,15 @@ const PROFILE_MS = 20_000;
 /** A least-squares slope above this is a growth trend (1 MB per minute). */
 const MAX_GROWTH_KB_PER_MIN = 1024;
 /**
- * Bytes per frame, about 20 % above the worst tier measured on 2026-11-28 with Chrome 157 (webgpu 835,
- * webgl2 534, 2d 1426). 3D was about 4,000 before three was patched: a ceiling this low fails if the
- * patch is lost. What is left is listed in docs/performance.md. A shorter warm-up measures higher:
- * V8 has not finished optimizing.
+ * Bytes per frame, about 20 % above the worst tier measured with Chrome 157 and 158 (webgpu 835 and webgl2
+ * 534 on 2026-11-28, 2d 369 on 2026-11-29). 3D was about 4,000 before three was patched and 2D about 1,400
+ * before pixi.js was: a ceiling this low fails if a patch is lost. What is left is listed in
+ * docs/performance.md. A shorter warm-up measures higher: V8 has not finished optimizing.
  */
 const MAX_ALLOC_BYTES_PER_FRAME: Record<(typeof VIEWS)[number], number> = {
   '3d-webgpu': 1000,
   '3d-webgl2': 700,
-  '2d': 1750,
+  '2d': 450,
 };
 const TOP = Number(process.env.ALLOC_TOP ?? 10);
 

@@ -15,21 +15,13 @@ const RENDERERS = {
 const WEB_PACKAGE = 'apps/web/package.json';
 const WORKSPACE = 'pnpm-workspace.yaml';
 
-/** pnpm refuses a patch of a package no workspace uses, so a renderer's patches go with it. */
+/**
+ * pnpm refuses a patch of a package no workspace uses, so a renderer's patches go with it. `block` is removed
+ * from pnpm-workspace.yaml as written; the `patchedDependencies:` key stays for the other renderer's patch.
+ */
 const PATCHES = {
-  '2d': [],
-  '3d': [
-    {
-      file: 'patches/three@0.187.0.patch',
-      // Removed from pnpm-workspace.yaml as written.
-      block: `
-# three allocates in its render path every frame; the patch removes it (docs/decisions.md). Redo it
-# when the three pin moves.
-patchedDependencies:
-  three@0.187.0: patches/three@0.187.0.patch
-`,
-    },
-  ],
+  '2d': [{ file: 'patches/pixi.js@8.23.0.patch', block: '  pixi.js@8.23.0: patches/pixi.js@8.23.0.patch\n' }],
+  '3d': [{ file: 'patches/three@0.187.0.patch', block: '  three@0.187.0: patches/three@0.187.0.patch\n' }],
 };
 
 /** Files with `// gen:renderer-*` marker blocks. */

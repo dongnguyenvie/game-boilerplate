@@ -1,0 +1,434 @@
+diff --git a/lib/rendering/batcher/shared/BatcherPipe.mjs b/lib/rendering/batcher/shared/BatcherPipe.mjs
+index 7ad723ebc6b6630aa86ad14ce2d85ed592a31632..58a0c882794b11f83ea4fbba0992be09fe4d3954 100644
+--- a/lib/rendering/batcher/shared/BatcherPipe.mjs
++++ b/lib/rendering/batcher/shared/BatcherPipe.mjs
+@@ -7,6 +7,10 @@ const _BatcherPipe = class _BatcherPipe {
+   constructor(renderer, adaptor) {
+     this.state = State.for2d();
+     this._batchersByInstructionSet = /* @__PURE__ */ Object.create(null);
++    // [patch] The same batchers as arrays: upload() ran for-in over a dictionary-mode object every frame
++    // for every render group, which allocates its key list each time.
++    this._batcherListsByInstructionSet = /* @__PURE__ */ Object.create(null);
++    this._activeBatchList = null;
+     /** A record of all active batchers, keyed by their names */
+     this._activeBatches = /* @__PURE__ */ Object.create(null);
+     this.renderer = renderer;
+@@ -23,8 +27,10 @@ const _BatcherPipe = class _BatcherPipe {
+       batchers.default || (batchers.default = new DefaultBatcher({
+         maxTextures: this.renderer.limits.maxBatchableTextures
+       }));
++      this._batcherListsByInstructionSet[instructionSet.uid] = [batchers.default];
+     }
+     this._activeBatches = batchers;
++    this._activeBatchList = this._batcherListsByInstructionSet[instructionSet.uid];
+     this._activeBatch = this._activeBatches.default;
+     for (const i in this._activeBatches) {
+       this._activeBatches[i].begin();
+@@ -37,6 +43,7 @@ const _BatcherPipe = class _BatcherPipe {
+       if (!batch) {
+         batch = this._activeBatches[batchableObject.batcherName] = _BatcherPipe.getBatcher(batchableObject.batcherName, this.renderer.limits.maxBatchableTextures);
+         batch.begin();
++        this._activeBatchList.push(batch);
+       }
+       this._activeBatch = batch;
+     }
+@@ -56,8 +63,9 @@ const _BatcherPipe = class _BatcherPipe {
+     }
+   }
+   upload(instructionSet) {
+-    const batchers = this._batchersByInstructionSet[instructionSet.uid];
+-    for (const i in batchers) {
++    const batchers = this._batcherListsByInstructionSet[instructionSet.uid];
++    if (!batchers) return;
++    for (let i = 0; i < batchers.length; i++) {
+       const batcher = batchers[i];
+       const geometry = batcher.geometry;
+       if (batcher.dirty) {
+@@ -88,6 +96,9 @@ const _BatcherPipe = class _BatcherPipe {
+       batchers[i].destroy();
+     }
+     delete this._batchersByInstructionSet[instructionSet.uid];
++    const list = this._batcherListsByInstructionSet[instructionSet.uid];
++    delete this._batcherListsByInstructionSet[instructionSet.uid];
++    if (this._activeBatchList === list) this._activeBatchList = null;
+     if (this._activeBatches === batchers) {
+       this._activeBatches = /* @__PURE__ */ Object.create(null);
+       this._activeBatch = null;
+diff --git a/lib/rendering/renderers/gl/renderTarget/GlRenderTargetAdaptor.mjs b/lib/rendering/renderers/gl/renderTarget/GlRenderTargetAdaptor.mjs
+index f912d29dd223ed3955b519b756f38e6a9465e287..0c66d53cb73b0fbf9704aa52ebba69fb637e73f2 100644
+--- a/lib/rendering/renderers/gl/renderTarget/GlRenderTargetAdaptor.mjs
++++ b/lib/rendering/renderers/gl/renderTarget/GlRenderTargetAdaptor.mjs
+@@ -118,14 +118,17 @@ class GlRenderTargetAdaptor {
+         throw new Error("[RenderTargetSystem] Rendering to mip levels requires WebGL2.");
+       }
+     }
+-    renderTarget.colorAttachments.forEach((attachment) => {
+-      this._renderer.texture.unbind(attachment.texture);
+-    });
++    // [patch] forEach with a closure per pass.
++    const colorAttachments = renderTarget.colorAttachments;
++    for (let i = 0; i < colorAttachments.length; i++) {
++      this._renderer.texture.unbind(colorAttachments[i].texture);
++    }
+     const gl = this._renderer.gl;
+     this.bindFramebuffer(gpuRenderTarget.framebuffer);
+     if (!renderTarget.isRoot && renderTarget.colorAttachments.length > 0 && (gpuRenderTarget._attachedMipLevel !== mipLevel || gpuRenderTarget._attachedLayer !== layer)) {
+-      renderTarget.colorAttachments.forEach((attachment, i) => {
+-        const colorTexture = attachment.texture;
++      // [patch] An indexed loop: the closure made every call allocate a context (gl, layer, mipLevel).
++      for (let i = 0; i < colorAttachments.length; i++) {
++        const colorTexture = colorAttachments[i].texture;
+         const glSource = this._renderer.texture.getGlSource(colorTexture);
+         if (glSource.target === gl.TEXTURE_2D) {
+           if (layer !== 0) {
+@@ -160,7 +163,7 @@ class GlRenderTargetAdaptor {
+         } else {
+           throw new Error("[RenderTargetSystem] Unsupported texture target for render-to-layer in WebGL.");
+         }
+-      });
++      }
+       gpuRenderTarget._attachedMipLevel = mipLevel;
+       gpuRenderTarget._attachedLayer = layer;
+     }
+diff --git a/lib/rendering/renderers/shared/GCSystem.mjs b/lib/rendering/renderers/shared/GCSystem.mjs
+index 8a3e0d404f265edc453ccce565da44bf57f08204..148c57624924508cc9ef3e99df028670dbf561b1 100644
+--- a/lib/rendering/renderers/shared/GCSystem.mjs
++++ b/lib/rendering/renderers/shared/GCSystem.mjs
+@@ -93,8 +93,10 @@ const _GCSystem = class _GCSystem {
+   _updateInstructionGCTick(renderGroup, gcTick) {
+     renderGroup.instructionSet.gcTick = gcTick;
+     renderGroup.gcTick = gcTick;
+-    for (const child of renderGroup.renderGroupChildren) {
+-      this._updateInstructionGCTick(child, gcTick);
++    // [patch] for-of made an iterator per render group per frame.
++    const children = renderGroup.renderGroupChildren;
++    for (let i = 0; i < children.length; i++) {
++      this._updateInstructionGCTick(children[i], gcTick);
+     }
+   }
+   /**
+diff --git a/lib/rendering/renderers/shared/renderTarget/GlobalUniformSystem.mjs b/lib/rendering/renderers/shared/renderTarget/GlobalUniformSystem.mjs
+index abc669dd9c6461563b95baebc902132768072033..6dcf4a50bf5a9e5ff98a71e4372da8d6a8323312 100644
+--- a/lib/rendering/renderers/shared/renderTarget/GlobalUniformSystem.mjs
++++ b/lib/rendering/renderers/shared/renderTarget/GlobalUniformSystem.mjs
+@@ -11,51 +11,53 @@ class GlobalUniformSystem {
+   constructor(renderer) {
+     this._stackIndex = 0;
+     this._globalUniformDataStack = [];
+-    this._uniformsPool = [];
+-    this._activeUniforms = [];
+-    this._bindGroupPool = [];
+-    this._activeBindGroups = [];
++    // [patch] The pools were arrays emptied with `length = 0` each frame, which frees their storage, so
++    // the frame's first push allocated it again; and reset() handed uniform and bind groups back in
++    // reverse, so each bind group got another uniform group and swapped its "change" listener (an
++    // allocation) every frame. Now the n-th bind of a frame always takes the n-th set.
++    this._bindCount = 0;
++    this._uniformsByBind = [];
++    this._bindGroupsByBind = [];
++    this._dataByBind = [];
++    // [patch] The root default was a new object, Matrix and Point per frame. One, never written.
++    this._rootData = { projectionData: null, worldTransformMatrix: new Matrix(), worldColor: 4294967295, offset: new Point() };
+     this._renderer = renderer;
+   }
+   reset() {
+     this._stackIndex = 0;
+-    for (let i = 0; i < this._activeUniforms.length; i++) {
+-      this._uniformsPool.push(this._activeUniforms[i]);
+-    }
+-    for (let i = 0; i < this._activeBindGroups.length; i++) {
+-      this._bindGroupPool.push(this._activeBindGroups[i]);
+-    }
+-    this._activeUniforms.length = 0;
+-    this._activeBindGroups.length = 0;
++    this._bindCount = 0;
+   }
+   start(options) {
+     this.reset();
+     this.push(options);
+   }
+-  bind({
+-    size,
+-    projectionMatrix,
+-    worldTransformMatrix,
+-    worldColor,
+-    offset
+-  }) {
++  bind(options) {
++    const { size, projectionMatrix, worldTransformMatrix, worldColor, offset } = options;
+     const renderTarget = this._renderer.renderTarget.renderTarget;
+-    const currentGlobalUniformData = this._stackIndex ? this._globalUniformDataStack[this._stackIndex - 1] : {
+-      projectionData: renderTarget,
+-      worldTransformMatrix: new Matrix(),
+-      worldColor: 4294967295,
+-      offset: new Point()
+-    };
+-    const globalUniformData = {
+-      projectionMatrix: projectionMatrix || this._renderer.renderTarget.projectionMatrix,
+-      resolution: size || renderTarget.size,
+-      worldTransformMatrix: worldTransformMatrix || currentGlobalUniformData.worldTransformMatrix,
+-      worldColor: worldColor || currentGlobalUniformData.worldColor,
+-      offset: offset || currentGlobalUniformData.offset,
++    let currentGlobalUniformData;
++    if (this._stackIndex) {
++      currentGlobalUniformData = this._globalUniformDataStack[this._stackIndex - 1];
++    } else {
++      // [patch] One root default: identity matrix, zero offset, white; its matrix and offset are never written.
++      currentGlobalUniformData = this._rootData;
++      currentGlobalUniformData.projectionData = renderTarget;
++    }
++    const n = this._bindCount++;
++    const globalUniformData = this._dataByBind[n] || (this._dataByBind[n] = {
++      projectionMatrix: null,
++      resolution: null,
++      worldTransformMatrix: null,
++      worldColor: 0,
++      offset: null,
+       bindGroup: null
+-    };
+-    const uniformGroup = this._uniformsPool.pop() || this._createUniforms();
+-    this._activeUniforms.push(uniformGroup);
++    });
++    globalUniformData.projectionMatrix = projectionMatrix || this._renderer.renderTarget.projectionMatrix;
++    globalUniformData.resolution = size || renderTarget.size;
++    globalUniformData.worldTransformMatrix = worldTransformMatrix || currentGlobalUniformData.worldTransformMatrix;
++    globalUniformData.worldColor = worldColor || currentGlobalUniformData.worldColor;
++    globalUniformData.offset = offset || currentGlobalUniformData.offset;
++    globalUniformData.bindGroup = null;
++    const uniformGroup = this._uniformsByBind[n] || (this._uniformsByBind[n] = this._createUniforms());
+     const uniforms = uniformGroup.uniforms;
+     uniforms.uProjectionMatrix = globalUniformData.projectionMatrix;
+     uniforms.uResolution = globalUniformData.resolution;
+@@ -72,8 +74,7 @@ class GlobalUniformSystem {
+     if (this._renderer.renderPipes.uniformBatch) {
+       bindGroup = this._renderer.renderPipes.uniformBatch.getUniformBindGroup(uniformGroup, false);
+     } else {
+-      bindGroup = this._bindGroupPool.pop() || new BindGroup();
+-      this._activeBindGroups.push(bindGroup);
++      bindGroup = this._bindGroupsByBind[n] || (this._bindGroupsByBind[n] = new BindGroup());
+       bindGroup.setResource(uniformGroup, 0);
+     }
+     globalUniformData.bindGroup = bindGroup;
+@@ -113,10 +114,10 @@ class GlobalUniformSystem {
+   destroy() {
+     this._renderer = null;
+     this._globalUniformDataStack.length = 0;
+-    this._uniformsPool.length = 0;
+-    this._activeUniforms.length = 0;
+-    this._bindGroupPool.length = 0;
+-    this._activeBindGroups.length = 0;
++    this._uniformsByBind.length = 0;
++    this._bindGroupsByBind.length = 0;
++    this._dataByBind.length = 0;
++    this._rootData = null;
+     this._currentGlobalUniformData = null;
+   }
+ }
+diff --git a/lib/rendering/renderers/shared/renderTarget/RenderTargetSystem.mjs b/lib/rendering/renderers/shared/renderTarget/RenderTargetSystem.mjs
+index 08fb54e401e8c16f846de7e39f7b7ad7092389a3..37df29cbcaaf75f8ab2f17c078538f4cf2699a1a 100644
+--- a/lib/rendering/renderers/shared/renderTarget/RenderTargetSystem.mjs
++++ b/lib/rendering/renderers/shared/renderTarget/RenderTargetSystem.mjs
+@@ -38,7 +38,10 @@ class RenderTargetSystem {
+     /** A hash that stores a gpu render target for a given render target. */
+     this._gpuRenderTargetHash = /* @__PURE__ */ Object.create(null);
+     /** the pushed bindings; each entry is a replayable BindOptions that pop() re-binds */
++    // [patch] push() made an entry (and cloned the frame) per call, and renderStart emptied the stack
++    // with `length = 0`, which frees its storage. Entries are now kept and `_stackDepth` counts them.
+     this._renderTargetStack = [];
++    this._stackDepth = 0;
+     /**
+      * the state of the current binding, written on every bind — backs the `renderSurface`,
+      * `mipLevel` and `layer` getters and `getBindState`. Its `frame` aliases `_bindFrame`
+@@ -78,7 +81,7 @@ class RenderTargetSystem {
+    * @param options - the {@link BindOptions} for the root binding
+    */
+   renderStart(options) {
+-    this._renderTargetStack.length = 0;
++    this._stackDepth = 0;
+     this.push(options);
+     this.rootViewPort.copyFrom(this.viewport);
+     this.rootRenderTarget = this.renderTarget;
+@@ -289,15 +292,30 @@ class RenderTargetSystem {
+       options = { target: surfaceOrOptions, clear, clearColor, frame, mipLevel, layer, flipY };
+     }
+     const renderTarget = this.bind(options);
+-    this._renderTargetStack.push({
+-      target: options.target,
+-      clear: false,
+-      clearColor: void 0,
+-      frame: options.frame ? options.frame.clone() : void 0,
+-      mipLevel: options.mipLevel,
+-      layer: options.layer,
+-      flipY: options.flipY
+-    });
++    const depth = this._stackDepth++;
++    let entry = this._renderTargetStack[depth];
++    if (!entry) {
++      entry = this._renderTargetStack[depth] = {
++        target: null,
++        clear: false,
++        clearColor: void 0,
++        frame: void 0,
++        mipLevel: 0,
++        layer: 0,
++        flipY: void 0,
++        _frame: null
++      };
++    }
++    entry.target = options.target;
++    if (options.frame) {
++      entry._frame || (entry._frame = new Rectangle());
++      entry.frame = entry._frame.copyFrom(options.frame);
++    } else {
++      entry.frame = void 0;
++    }
++    entry.mipLevel = options.mipLevel;
++    entry.layer = options.layer;
++    entry.flipY = options.flipY;
+     return renderTarget;
+   }
+   /**
+@@ -305,8 +323,13 @@ class RenderTargetSystem {
+    * @returns the render target that was restored
+    */
+   pop() {
+-    this._renderTargetStack.pop();
+-    const previous = this._renderTargetStack[this._renderTargetStack.length - 1];
++    if (this._stackDepth > 0) {
++      const popped = this._renderTargetStack[--this._stackDepth];
++      // A kept entry must not hold the texture it targeted.
++      popped.target = null;
++      popped.frame = void 0;
++    }
++    const previous = this._stackDepth > 0 ? this._renderTargetStack[this._stackDepth - 1] : void 0;
+     if (!previous) {
+       throw new Error("[RenderTargetSystem] pop: no previous binding to restore (unbalanced pop)");
+     }
+diff --git a/lib/scene/container/RenderGroup.mjs b/lib/scene/container/RenderGroup.mjs
+index d5e711ca71461372b5af3aa1a60104455430f3ce..8279e281edc5e73e88d301a940cbcf358ebb7188 100644
+--- a/lib/scene/container/RenderGroup.mjs
++++ b/lib/scene/container/RenderGroup.mjs
+@@ -16,6 +16,8 @@ class RenderGroup {
+     this.worldAlpha = 1;
+     // these updates are transform changes..
+     this.childrenToUpdate = /* @__PURE__ */ Object.create(null);
++    // [patch] The keys of childrenToUpdate as numbers, ascending (the order for-in gave).
++    this.childrenToUpdateDepths = [];
+     this.updateTick = 0;
+     this.gcTick = 0;
+     // these update are renderable changes..
+@@ -68,8 +70,8 @@ class RenderGroup {
+   }
+   reset() {
+     this.renderGroupChildren.length = 0;
+-    for (const i in this.childrenToUpdate) {
+-      const childrenAtDepth = this.childrenToUpdate[i];
++    for (let d = 0; d < this.childrenToUpdateDepths.length; d++) {
++      const childrenAtDepth = this.childrenToUpdate[this.childrenToUpdateDepths[d]];
+       childrenAtDepth.list.fill(null);
+       childrenAtDepth.index = 0;
+     }
+@@ -149,6 +151,9 @@ class RenderGroup {
+         index: 0,
+         list: []
+       };
++      const depths = this.childrenToUpdateDepths;
++      depths.push(child.relativeRenderGroupDepth);
++      depths.sort((a, b) => a - b);
+     }
+     childrenToUpdate.list[childrenToUpdate.index++] = child;
+   }
+@@ -188,6 +193,7 @@ class RenderGroup {
+     this.root = null;
+     this.childrenRenderablesToUpdate = null;
+     this.childrenToUpdate = null;
++    this.childrenToUpdateDepths = null;
+     this.renderGroupChildren = null;
+     this._onRenderContainers = null;
+     this.instructionSet?.destroy();
+diff --git a/lib/scene/container/RenderGroupPipe.mjs b/lib/scene/container/RenderGroupPipe.mjs
+index d3ac62dce8bf78d038632b29625d21968b584b64..d99da329767d6af1c3d82a06b21adc09dc7ba03b 100644
+--- a/lib/scene/container/RenderGroupPipe.mjs
++++ b/lib/scene/container/RenderGroupPipe.mjs
+@@ -78,10 +78,12 @@ class RenderGroupPipe {
+     );
+   }
+   _executeDirect(renderGroup) {
+-    this._renderer.globalUniforms.push({
+-      worldTransformMatrix: renderGroup.inverseParentTextureTransform,
+-      worldColor: renderGroup.worldColorAlpha
+-    });
++    // [patch] One options object, reused: push() copies what it needs before any nested group runs.
++    const pushOptions = this._pushOptions || (this._pushOptions = { worldTransformMatrix: null, worldColor: 0 });
++    pushOptions.worldTransformMatrix = renderGroup.inverseParentTextureTransform;
++    pushOptions.worldColor = renderGroup.worldColorAlpha;
++    this._renderer.globalUniforms.push(pushOptions);
++    pushOptions.worldTransformMatrix = null;
+     executeInstructions(renderGroup, this._renderer.renderPipes);
+     this._renderer.globalUniforms.pop();
+   }
+diff --git a/lib/scene/container/RenderGroupSystem.mjs b/lib/scene/container/RenderGroupSystem.mjs
+index 97235174f7c4e8a5716a948ea075484737390296..682f83b7cecb9bf157abf4cc3d506a364ad9d4e9 100644
+--- a/lib/scene/container/RenderGroupSystem.mjs
++++ b/lib/scene/container/RenderGroupSystem.mjs
+@@ -27,10 +27,12 @@ class RenderGroupSystem {
+     const renderPipes = renderer.renderPipes;
+     this._updateCachedRenderGroups(container.renderGroup, null);
+     this._updateRenderGroups(container.renderGroup);
+-    renderer.globalUniforms.start({
+-      worldTransformMatrix: transform ? container.renderGroup.localTransform : container.renderGroup.worldTransform,
+-      worldColor: container.renderGroup.worldColorAlpha
+-    });
++    // [patch] One options object, reused: start() copies what it needs.
++    const startOptions = this._startOptions || (this._startOptions = { worldTransformMatrix: null, worldColor: 0 });
++    startOptions.worldTransformMatrix = transform ? container.renderGroup.localTransform : container.renderGroup.worldTransform;
++    startOptions.worldColor = container.renderGroup.worldColorAlpha;
++    renderer.globalUniforms.start(startOptions);
++    startOptions.worldTransformMatrix = null;
+     executeInstructions(container.renderGroup, renderPipes);
+     if (renderPipes.uniformBatch) {
+       renderPipes.uniformBatch.renderEnd();
+diff --git a/lib/scene/container/utils/updateRenderGroupTransforms.mjs b/lib/scene/container/utils/updateRenderGroupTransforms.mjs
+index b395282bdf85d3e5969cf363b0b51f47d21c043f..715692530865cc787c6bd034de77db217e5a6aed 100644
+--- a/lib/scene/container/utils/updateRenderGroupTransforms.mjs
++++ b/lib/scene/container/utils/updateRenderGroupTransforms.mjs
+@@ -9,9 +9,11 @@ function updateRenderGroupTransforms(renderGroup, updateChildRenderGroups = fals
+   updateRenderGroupTransform(renderGroup);
+   const childrenToUpdate = renderGroup.childrenToUpdate;
+   const updateTick = renderGroup.updateTick++;
+-  for (const j in childrenToUpdate) {
+-    const renderGroupDepth = Number(j);
+-    const childrenAtDepth = childrenToUpdate[j];
++  // [patch] for-in over the depth keys allocated a string per key and Number() parsed it back.
++  const depths = renderGroup.childrenToUpdateDepths;
++  for (let d = 0; d < depths.length; d++) {
++    const renderGroupDepth = depths[d];
++    const childrenAtDepth = childrenToUpdate[renderGroupDepth];
+     const list = childrenAtDepth.list;
+     const index = childrenAtDepth.index;
+     for (let i = 0; i < index; i++) {
+diff --git a/lib/scene/mesh/gl/GlMeshAdaptor.mjs b/lib/scene/mesh/gl/GlMeshAdaptor.mjs
+index 08cc2010ca4923430dbdfbddca00491db930fba7..7aa8cf019330defd2006b344612fa6d517f3ee03 100644
+--- a/lib/scene/mesh/gl/GlMeshAdaptor.mjs
++++ b/lib/scene/mesh/gl/GlMeshAdaptor.mjs
+@@ -45,11 +45,15 @@ class GlMeshAdaptor {
+     }
+     shader.groups[100] = renderer.globalUniforms.bindGroup;
+     shader.groups[101] = meshPipe.localUniformsBindGroup;
+-    renderer.encoder.draw({
+-      geometry: mesh._geometry,
+-      shader,
+-      state: mesh.state
+-    });
++    // [patch] An options object per mesh per frame; GlEncoderSystem.draw only reads it.
++    const drawOptions = this._drawOptions || (this._drawOptions = { geometry: null, shader: null, state: null });
++    drawOptions.geometry = mesh._geometry;
++    drawOptions.shader = shader;
++    drawOptions.state = mesh.state;
++    renderer.encoder.draw(drawOptions);
++    drawOptions.geometry = null;
++    drawOptions.shader = null;
++    drawOptions.state = null;
+   }
+   destroy() {
+     this._shader.destroy(true);
