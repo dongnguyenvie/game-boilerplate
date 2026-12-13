@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Web game boilerplate: deterministic Rust sim shared by the game server and wasm, a meta REST API, a Vite web client",
-  "license": "UNLICENSED",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "check": "node scripts/check.mjs",

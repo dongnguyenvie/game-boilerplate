@@ -1,7 +1,22 @@
 # game-boilerplate
 
-A web multiplayer game boilerplate. One deterministic simulation written in Rust runs in the browser (compiled to
-WASM, in a worker) and on the game server.
+[![Rust](https://img.shields.io/badge/Rust-WASM-000000?logo=rust)](https://www.rust-lang.org)
+[![WebAssembly](https://img.shields.io/badge/WebAssembly-sim-654FF0?logo=webassembly&logoColor=white)](https://webassembly.org)
+[![PixiJS](https://img.shields.io/badge/2D-PixiJS%208-E72264)](https://pixijs.com)
+[![three.js](https://img.shields.io/badge/3D-three.js%20WebGPU-000000?logo=threedotjs)](https://threejs.org)
+[![Axum](https://img.shields.io/badge/server-Axum%20%C2%B7%20WebSocket-6f42c1)](https://github.com/tokio-rs/axum)
+[![Turborepo](https://img.shields.io/badge/Monorepo-Turborepo-EF4444?logo=turborepo&logoColor=white)](https://turbo.build)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![Vibe coding ready](https://img.shields.io/badge/vibe%20coding-ready-8A2BE2)](#built-for-vibe-coding-and-ai-agents)
+[![AGENTS.md](https://img.shields.io/badge/AGENTS.md-included-blue)](AGENTS.md)
+
+**A web multiplayer game boilerplate and starter kit: one deterministic Rust simulation compiled to WebAssembly runs
+in the browser and on an authoritative Rust game server, with PixiJS (2D) and three.js (3D, WebGPU) renderers,
+client prediction and rollback netcode, in one Turborepo monorepo.**
+
+Use it to start a browser .io game, an arena or action multiplayer game, or a 2D / 3D web game that also ships to
+mobile (Capacitor) and desktop (Tauri). It is ready for vibe coding with AI agents. Click **Use this template** on
+GitHub to get your own copy.
 
 - **Demo game:** top-down arena, 8 players at 60 Hz, plus up to 50,000 decorative entities as render load.
 - **Rendering:** PixiJS (2D) and three.js (3D, WebGPU or WebGL2) read the same generated render contract.
@@ -9,6 +24,17 @@ WASM, in a worker) and on the game server.
 - **Backend:** a Rust REST API (axum, sqlx, Postgres, Redis) and a separate Rust game server (WebSocket).
 - **Performance is the design goal:** budgets are written in the [specs](docs/specs), and measured results, misses
   included, in [docs/performance.md](docs/performance.md).
+
+## Built for vibe coding and AI agents
+
+Made to be built with Claude Code, Cursor, Codex, Copilot or any coding agent:
+
+- [`CLAUDE.md`](CLAUDE.md) / [`AGENTS.md`](AGENTS.md): conventions, layout and rules the agent reads first
+- Spec first: [docs/specs](docs/specs) holds the rules and performance budgets the code follows
+- Agents can see the running game: `window.__agent`, `pnpm debug` and the `/debug/*` endpoints of an `agent-debug`
+  game node ([docs/debug.md](docs/debug.md))
+- Determinism and contract checks catch what an agent breaks: native and WASM state hashes must match, and the
+  render contract is generated from Rust
 
 ## The web client
 
@@ -187,3 +213,7 @@ Before real users, turn off and remove `AUTH_EMAIL_BYPASS`: while it is on, anyo
 ## Working on the code
 
 Coding agents start at [CLAUDE.md](CLAUDE.md). Its rules apply to people too.
+
+## License
+
+[MIT](LICENSE) © 2026 Dong Nguyen (Nolan)
