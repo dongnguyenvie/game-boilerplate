@@ -10,7 +10,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use rb_infra_events::{MemoryOutbox, Outbox, PostgresOutbox};
-use rb_infra_queue::{PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions};
+use rb_infra_queue::{
+    CleanupOptions, PostgresOptions, Queue, QueueDriver, QueueService, RedisOptions,
+};
 use rb_infra_security::{Claims, Token, TokenError, TokenProvider};
 use rb_kernel_config::{Config, Driver, Secret, SmsProvider};
 use rb_kernel_core::{Clock, SystemClock};
@@ -97,11 +99,14 @@ impl Runtime {
                 .await?
             }
             Driver::Redis => {
-                QueueService::connect(QueueDriver::Redis(RedisOptions::new(
-                    redis_url(&cfg)?,
-                    cfg.redis.key_prefix.as_str(),
-                )))
-                .await?
+                let mut o = RedisOptions::new(redis_url(&cfg)?, cfg.redis.key_prefix.as_str());
+                o.cleanup = CleanupOptions {
+                    interval: cfg.redis.queue_cleanup_interval,
+                    done_retention: cfg.redis.queue_done_retention,
+                    dead_retention: cfg.redis.queue_dead_retention,
+                    batch: cfg.redis.queue_cleanup_batch,
+                };
+                QueueService::connect(QueueDriver::Redis(o)).await?
             }
         };
         let jobs: Arc<dyn Queue> = Arc::new(queue.clone());

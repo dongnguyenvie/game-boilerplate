@@ -9,7 +9,7 @@ use tokio::sync::watch;
 
 use crate::job::{Envelope, HandlerOptions, JobError};
 use crate::registry::{JobRegistry, ScheduleEntry};
-use crate::{BoxFuture, QueueError, WorkerConfig};
+use crate::{BoxFuture, QueueError, QueueStats, WorkerConfig};
 
 /// How an enqueue dedupes on its id.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,6 +49,17 @@ pub(crate) trait Backend: Send + Sync + 'static {
 
     /// Called when a job is finished for good (done, dead, cancelled): frees its dedupe id.
     fn release<'a>(&'a self, env: &'a Envelope) -> BoxFuture<'a, Result<(), QueueError>>;
+
+    /// A background task the driver needs beside the workers (the Redis cleanup of finished
+    /// jobs); it runs until `stop` turns true. `None` when the driver has none.
+    fn maintenance(&self, _stop: watch::Receiver<bool>) -> Option<BoxFuture<'static, ()>> {
+        None
+    }
+
+    /// Sizes of the driver's storage for the admin console; `None` when it has nothing to show.
+    fn stats(&self) -> BoxFuture<'_, Result<Option<QueueStats>, QueueError>> {
+        Box::pin(std::future::ready(Ok(None)))
+    }
 
     /// Builds the consumer loop: pulls jobs into `dispatcher` with `cfg.concurrency` until `stop`
     /// turns true, then waits for running ones within `cfg.shutdown_timeout`.

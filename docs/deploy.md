@@ -212,3 +212,34 @@ that already runs shared ones. Set `DATABASE_URL` (a database and role made for 
 `REDIS_URL` (a free db index) and a unique `REDIS_KEY_PREFIX` (e.g. `my-game:`); `POSTGRES_PASSWORD` is not used.
 The shared Redis must use `maxmemory-policy noeviction`, since the job queue lives there. Keep this file in step
 with `docker-compose.prod.yml` when either changes.
+
+## Redis keys and their lifetime
+
+Every key lives under `REDIS_KEY_PREFIX` (default `app:`, written `<p>` below) and has a TTL or a cap. A change
+that writes a new key declares its lifetime in the same change.
+
+| Key pattern | Written by | TTL or cap |
+|---|---|---|
+| `<p>queue:jobs:data` (hash), `<p>queue:jobs:data::result` (hash), `<p>queue:jobs:done` and `:dead` (sorted sets) | apalis-redis, one entry per job | the queue cleanup (below): done jobs 24 h, dead jobs 7 days |
+| `<p>queue:jobs:active`, `:scheduled`, `:signal`, `:consumers`, `:inflight:<worker>` | apalis-redis | queue structures: waiting and delayed jobs, the live workers. Redis deletes an empty set or list |
+| `<p>queue:job:<id>` | queue wrapper (dedupe hold) | delay + 1 day, deleted when the job finishes |
+| `<p>queue:schedule:<id>:<tick>` | queue wrapper (tick claim, also the cleanup's) | 1 day |
+| `<p>queue:cancel:<id>` | queue wrapper | 7 days |
+| `<p>queue:cleanup:last` | queue cleanup (last run, JSON) | 7 days |
+| `<p><module key>` (sign-in codes and attempts, restore tokens, session and consent caches, matchmaking and game directory entries `game:match:*`, `game:srv:*`) | `Cache::set` / `Cache::incr` | every call passes a TTL (6 s to a few days); no production code passes a zero TTL |
+| `<p>rl:...`, `<p><key>:<window start>` | rate limiter (`Cache::incr`) | the rest of the window |
+| pub/sub channels `<p><topic>` | `PUBLISH` / `SUBSCRIBE` | no keys: nothing is stored |
+
+**Queue cleanup.** apalis-redis never deletes a finished job: `done_job.lua` and `kill_job.lua` add the id to the
+done or dead set and write the result to `<data hash>::result`, and the payload stays in the data hash. The Redis
+driver (`rb_infra_queue`, `drivers/redis.rs`) runs a cleanup on the processes that run the workers: at start and at
+every boundary of `QUEUE_REDIS_CLEANUP_INTERVAL_S` (default 3600, 0 = off) the process that wins the tick claim
+(`queue:schedule:queue-redis-cleanup:<tick>`) removes the jobs older than `QUEUE_DONE_RETENTION_S` (default 86400,
+done set) and `QUEUE_DEAD_RETENTION_DAYS` (default 7, dead set) from the set, the data hash and `::result`, in
+batches of `QUEUE_REDIS_CLEANUP_BATCH` (default 500, 1..=1000; one Lua script per batch, selected by score with
+`ZRANGEBYSCORE ... LIMIT`), and logs `queue: redis cleanup` with the removed counts and the milliseconds. The key
+names come from the apalis-redis `Config`. All four variables are optional (see `apps/rust-api/.env.example`).
+
+Check a server with SCAN, never `KEYS`: `redis-cli --scan --pattern 'app:*' | wc -l`, and with the real prefix
+`redis-cli ZCARD app:queue:jobs:done`, `ZCARD app:queue:jobs:dead`, `HLEN app:queue:jobs:data`,
+`HLEN app:queue:jobs:data::result`.

@@ -225,6 +225,27 @@ mod tests {
     }
 
     #[test]
+    fn queue_cleanup_settings() {
+        let r = cfg(&[]).unwrap().redis;
+        assert_eq!(r.queue_cleanup_interval.as_secs(), 3600);
+        assert_eq!(r.queue_done_retention.as_secs(), 86_400);
+        assert_eq!(r.queue_dead_retention.as_secs(), 7 * 86_400);
+        assert_eq!(r.queue_cleanup_batch, 500);
+        let r = cfg(&[
+            ("QUEUE_REDIS_CLEANUP_INTERVAL_S", "0"),
+            ("QUEUE_DONE_RETENTION_S", "60"),
+            ("QUEUE_DEAD_RETENTION_DAYS", "2"),
+            ("QUEUE_REDIS_CLEANUP_BATCH", "5000"),
+        ])
+        .unwrap()
+        .redis;
+        assert!(r.queue_cleanup_interval.is_zero());
+        assert_eq!(r.queue_done_retention.as_secs(), 60);
+        assert_eq!(r.queue_dead_retention.as_secs(), 2 * 86_400);
+        assert_eq!(r.queue_cleanup_batch, 1000, "the batch is capped");
+    }
+
+    #[test]
     fn production_refusals() {
         assert!(cfg(&prod()).is_ok());
         let c = cfg(&prod()).unwrap();

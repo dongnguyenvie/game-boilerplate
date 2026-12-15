@@ -101,10 +101,35 @@ pub use registry::JobRegistry;
 #[cfg(feature = "postgres")]
 pub use drivers::postgres::PostgresOptions;
 #[cfg(feature = "redis")]
-pub use drivers::redis::RedisOptions;
+pub use drivers::redis::{CleanupOptions, RedisOptions};
 
 /// A boxed `Send` future: the object-safe async of the component traits.
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+/// One run of the Redis cleanup of finished jobs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
+pub struct CleanupRun {
+    pub at: chrono::DateTime<Utc>,
+    pub done_removed: u64,
+    pub dead_removed: u64,
+    pub took_ms: u64,
+}
+
+/// What the storage of a driver holds, for an admin console or a check. Only the Redis driver
+/// reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueStats {
+    pub driver: &'static str,
+    /// Entries of the done set (finished jobs waiting for the cleanup).
+    pub done_jobs: u64,
+    /// Entries of the dead set.
+    pub dead_jobs: u64,
+    /// Fields of the job data hash (payloads of every job still stored).
+    pub job_data: u64,
+    /// Fields of the `::result` hash.
+    pub job_results: u64,
+    pub last_cleanup: Option<CleanupRun>,
+}
 
 /// Errors of the queue component; converted into `AppError` at the `app` boundary.
 #[derive(Debug, thiserror::Error)]
@@ -139,6 +164,11 @@ pub trait Queue: Send + Sync {
 
     /// Removes a waiting or delayed job by id; a running or unknown job is left alone.
     fn cancel<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<(), QueueError>>;
+
+    /// Sizes of the driver's storage and the last cleanup run; `None` unless the driver is redis.
+    fn stats(&self) -> BoxFuture<'_, Result<Option<QueueStats>, QueueError>> {
+        Box::pin(std::future::ready(Ok(None)))
+    }
 }
 
 /// Typed helpers over any [`Queue`].
@@ -242,6 +272,9 @@ impl QueueService {
                 tracing::error!(error = %e, "queue: workers stopped with an error");
             }
         }));
+        if let Some(maintenance) = self.backend.maintenance(stop_rx.clone()) {
+            tasks.push(tokio::spawn(maintenance));
+        }
         for entry in schedules {
             tasks.push(tokio::spawn(backend::run_schedule(
                 entry,
@@ -294,6 +327,10 @@ impl Queue for QueueService {
 
     fn cancel<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<(), QueueError>> {
         self.backend.cancel(id)
+    }
+
+    fn stats(&self) -> BoxFuture<'_, Result<Option<QueueStats>, QueueError>> {
+        self.backend.stats()
     }
 }
 
