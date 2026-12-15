@@ -1,5 +1,28 @@
 # Decisions
 
+## Redis queue cleanup (finished and dead jobs)
+
+- **Rule: every key the app writes to Redis under `REDIS_KEY_PREFIX` has a lifetime**: a TTL, or a cap that a
+  consumer drains. A new key without one is refused in review, and `docs/deploy.md` *Redis keys and their
+  lifetime* lists every pattern. (This repository has no numbered engineering spec; this entry is the rule.)
+- **apalis-redis 0.7.4 never deletes a finished job.** `done_job.lua` and `kill_job.lua` leave the payload in the
+  job data hash (`<prefix>queue:jobs:data`), the result in `<hash>::result` and the id in the done or dead sorted
+  set, with no TTL, and the app never called `vacuum()` (which ignores `::result` and the dead set anyway). On a
+  shared Redis these grew without bound.
+- **The Redis queue driver cleans them itself** (`rb_infra_queue`, `drivers/redis.rs`), on the processes that run
+  the workers: at start and at each boundary of `QUEUE_REDIS_CLEANUP_INTERVAL_S` (default 3600, 0 = off) the one
+  process that wins the tick claim removes the done jobs older than `QUEUE_DONE_RETENTION_S` (default 86400) and
+  the dead jobs older than `QUEUE_DEAD_RETENTION_DAYS` (default 7), by their score in the set, from the set, the
+  data hash and `::result`. It works in batches of `QUEUE_REDIS_CLEANUP_BATCH` (default 500, 1..=1000): one Lua
+  script per batch (`ZRANGEBYSCORE ... LIMIT`), never `KEYS` or an unbounded `ZRANGE`. Key names come from the
+  apalis-redis `Config` of the one job namespace `<prefix>queue:jobs`. One `info` line per run; the last run is in
+  `<prefix>queue:cleanup:last` (7 days). Waiting, delayed and running jobs are never touched. The postgres and
+  memory drivers have no such cleanup.
+- **`Queue::stats()`** returns the set and hash sizes and the last run (`None` unless the driver is redis). No admin
+  card shows it yet.
+- **No env change is needed to deploy it:** all four variables are optional and their defaults are the values above.
+  The first pass after a deploy drains the old backlog at once.
+
 ## Checks and conventions (README and check review)
 
 - **`apps/desktop/src-tauri` now has a `rust-toolchain.toml` with the same Rust pin** as `apps/rust-api`, and

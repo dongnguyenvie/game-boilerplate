@@ -71,6 +71,14 @@ pub struct Redis {
     /// Required when any driver is redis.
     pub url: Sec,
     pub key_prefix: String,
+    /// QUEUE_REDIS_CLEANUP_INTERVAL_S: how often the Redis queue drops its finished jobs (0 = never).
+    pub queue_cleanup_interval: Duration,
+    /// QUEUE_DONE_RETENTION_S: how long a finished job stays in Redis before the cleanup removes it.
+    pub queue_done_retention: Duration,
+    /// QUEUE_DEAD_RETENTION_DAYS: the same for a dead job.
+    pub queue_dead_retention: Duration,
+    /// QUEUE_REDIS_CLEANUP_BATCH: jobs removed per script call (1..=1000).
+    pub queue_cleanup_batch: u32,
 }
 
 /// Drivers, deploy mode and the workers switch.
@@ -235,6 +243,12 @@ impl Redis {
         Self {
             url: r.secret("REDIS_URL"),
             key_prefix: r.string("REDIS_KEY_PREFIX", "app:"),
+            queue_cleanup_interval: r.seconds("QUEUE_REDIS_CLEANUP_INTERVAL_S", 3600),
+            queue_done_retention: r.seconds("QUEUE_DONE_RETENTION_S", 86_400),
+            queue_dead_retention: r.days("QUEUE_DEAD_RETENTION_DAYS", 7),
+            queue_cleanup_batch: r
+                .parse::<u32>("QUEUE_REDIS_CLEANUP_BATCH", "500")
+                .clamp(1, 1000),
         }
     }
 }
